@@ -5,6 +5,8 @@
 <p align="center"><b>Your Mac, in your pocket — built for iPhone Duo.</b><br>
 Built on top of <a href="https://github.com/Fume-Finance/duo-mac">Fume-Finance/duo-mac</a> by Riccardo Conti (MIT License). Edge-to-edge macOS desktop on the upper screen, Space Black MacBook keyboard &amp; mini trackpad below, Floating Liquid Glass control, and automatic iPhone microphone forwarding with a live recording indicator.</p>
 
+<p align="center"><img src="docs/images/macpocket-duo.jpg" width="600" alt="MacPocket running on a half-folded iPhone Duo: edge-to-edge macOS desktop on top, Floating Liquid Glass control along the fold, and Space Black MacBook keyboard and mini trackpad below"></p>
+
 ## What's Customized in MacPocket
 
 - **Upper half — Edge-to-edge macOS desktop:** Adaptive virtual display (`CGVirtualDisplay`) sized to match the iPhone Duo's upper screen, running edge-to-edge with zero wasted bezel.
