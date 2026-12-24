@@ -1,53 +1,57 @@
 #!/bin/bash
-# Packs a ready-built Duo Mac into build/Duo Mac Installer.zip, for a Mac without Git or the
-# Xcode tools: copy the zip over (AirDrop, USB stick), unzip it, run its installer.
+# Packs a ready-built MacPocket into build/MacPocket Installer.zip, for a Mac without Git or Xcode:
+# copy the zip over (AirDrop, USB stick), unzip it, and run Install MacPocket.command.
 # Apple silicon only, like the build itself.
+#   tools/make-package.sh              rebuild with ./build.sh first, then pack
+#   tools/make-package.sh --skip-build pack existing build/ artifacts without rebuilding
 set -euo pipefail
 cd "$(dirname "$0")/.."
-./build.sh >/dev/null
+if [ "${1:-}" != "--skip-build" ]; then
+  ./build.sh >/dev/null
+fi
 
-STAGE="build/package/Duo Mac Installer"
+STAGE="build/package/MacPocket Installer"
 rm -rf build/package
 mkdir -p "$STAGE/payload"
-cp "build/.bin/Duo Mac" "$STAGE/payload/Duo Mac"
-rsync -a web/ "$STAGE/payload/web/"
-rsync -a build/DuoMacMicrophone.driver/ "$STAGE/payload/DuoMacMicrophone.driver/"
+cp "build/.bin/MacPocket" "$STAGE/payload/MacPocket"
+rsync -a --exclude downloads/ web/ "$STAGE/payload/web/"
+rsync -a build/MacPocketMicrophone.driver/ "$STAGE/payload/MacPocketMicrophone.driver/"
 # No NanoHelperPath in the packaged app: it would be this Mac's build folder (and its owner's name).
-DUO_MAC_APP="$PWD/$STAGE/payload/Duo Mac.app" DUO_MAC_HELPER_PATH= ./tools/make-app.sh >/dev/null
+MACPOCKET_APP="$PWD/$STAGE/payload/MacPocket.app" DUO_MAC_HELPER_PATH= ./tools/make-app.sh >/dev/null
 
-cat > "$STAGE/Install Duo Mac.command" <<'SH'
+cat > "$STAGE/Install MacPocket.command" <<'SH'
 #!/bin/bash
-# Installs Duo Mac from this folder. If double-clicking is blocked, open Terminal, type "bash "
+# Installs MacPocket from this folder. If double-clicking is blocked, open Terminal, type "bash "
 # (with the space), drag this file into the window and press Return.
 set -euo pipefail
 cd "$(dirname "$0")"
-[ "$(uname -m)" = arm64 ] || { echo "Duo Mac needs a Mac with Apple silicon."; exit 1; }
+[ "$(uname -m)" = arm64 ] || { echo "MacPocket needs a Mac with Apple silicon."; exit 1; }
 # Copied over AirDrop or downloaded, the files carry a quarantine mark that stops them opening.
 xattr -cr payload 2>/dev/null || true
 
-INSTALL="$HOME/Library/Application Support/Duo Mac"
+INSTALL="$HOME/Library/Application Support/MacPocket"
 echo "▸ Installing to $INSTALL"
 mkdir -p "$INSTALL/.bin"
-cp "payload/Duo Mac" "$INSTALL/.bin/Duo Mac.new"
-mv -f "$INSTALL/.bin/Duo Mac.new" "$INSTALL/.bin/Duo Mac"
-[ -L "$INSTALL/Duo Mac" ] || { rm -f "$INSTALL/Duo Mac"; ln -s ".bin/Duo Mac" "$INSTALL/Duo Mac"; }
+cp "payload/MacPocket" "$INSTALL/.bin/MacPocket.new"
+mv -f "$INSTALL/.bin/MacPocket.new" "$INSTALL/.bin/MacPocket"
+[ -L "$INSTALL/MacPocket" ] || { rm -f "$INSTALL/MacPocket"; ln -s ".bin/MacPocket" "$INSTALL/MacPocket"; }
 rsync -a --delete payload/web/ "$INSTALL/web/"
-rsync -a --delete payload/DuoMacMicrophone.driver/ "$INSTALL/DuoMacMicrophone.driver/"
+rsync -a --delete payload/MacPocketMicrophone.driver/ "$INSTALL/MacPocketMicrophone.driver/"
 
-APP="/Applications/Duo Mac.app"
-[ -d "$APP" ] || [ -w /Applications ] || { APP="$HOME/Applications/Duo Mac.app"; mkdir -p "$HOME/Applications"; }
+APP="/Applications/MacPocket.app"
+[ -d "$APP" ] || [ -w /Applications ] || { APP="$HOME/Applications/MacPocket.app"; mkdir -p "$HOME/Applications"; }
 # An app that's already there keeps its permissions: only the helper and web app are updated.
-[ -d "$APP" ] || ditto "payload/Duo Mac.app" "$APP"
+[ -d "$APP" ] || ditto "payload/MacPocket.app" "$APP"
 
-if pgrep -x "Duo Mac" >/dev/null; then
-  pkill -x "Duo Mac" || true
+if pgrep -x "MacPocket" >/dev/null; then
+  pkill -x "MacPocket" || true
   sleep 2
 fi
 open -a "$APP"
-echo "✓ Done. The Duo Mac setup guide opens on this Mac."
+echo "✓ Done. The MacPocket setup guide opens on this Mac."
 SH
-chmod +x "$STAGE/Install Duo Mac.command"
+chmod +x "$STAGE/Install MacPocket.command"
 
-rm -f "build/Duo Mac Installer.zip"
-ditto -c -k --keepParent "$STAGE" "build/Duo Mac Installer.zip"
-echo "✓ build/Duo Mac Installer.zip"
+rm -f "build/MacPocket Installer.zip"
+ditto -c -k --keepParent "$STAGE" "build/MacPocket Installer.zip"
+echo "✓ build/MacPocket Installer.zip"
