@@ -97,13 +97,13 @@ final class Dictation {
     private static func permissions(speech: Bool, _ done: @escaping (String?) -> Void) {
         let mic = {
             AVAudioApplication.requestRecordPermission { ok in
-                DispatchQueue.main.async { done(ok ? nil : "Allow the microphone for Duo Mac in Settings.") }
+                DispatchQueue.main.async { done(ok ? nil : "Allow the microphone for MacPocket in Settings.") }
             }
         }
         guard speech else { return mic() }
         SFSpeechRecognizer.requestAuthorization { status in
             DispatchQueue.main.async {
-                guard status == .authorized else { return done("Allow Speech Recognition for Duo Mac in Settings.") }
+                guard status == .authorized else { return done("Allow Speech Recognition for MacPocket in Settings.") }
                 mic()
             }
         }

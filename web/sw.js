@@ -3,10 +3,10 @@
 // serves (js/main.js checkVersion); when it's newer, the page asks for an update here: the new files
 // all come down into a fresh copy, which replaces the old one in one go, and the page reloads.
 // Copies are named by version; the newest complete one is used.
-const PREFIX = 'duo-mac-';
+const PREFIX = 'macpocket-';
 const DONE = '/__complete__';
 // Never from the copy: the connection, the version list, and the files only an unlocked phone may get.
-const LIVE = ['/ws', '/build.json', '/mac-picture.png', '/duo-mac-local.mobileconfig', '/downloads/', '/healthz'];
+const LIVE = ['/ws', '/build.json', '/mac-picture.png', '/macpocket-local.mobileconfig', '/duo-mac-local.mobileconfig', '/downloads/', '/healthz'];
 
 /** The copy in use: the newest complete one (by the time it was made). */
 async function current() {

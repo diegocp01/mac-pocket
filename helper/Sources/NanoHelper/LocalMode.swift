@@ -103,8 +103,8 @@ final class LocalMode {
         distinguished_name = dn
         prompt = no
         [dn]
-        CN = Duo Mac (\(LocalMode.hostName))
-        O = Duo Mac
+        CN = MacPocket (\(LocalMode.hostName))
+        O = MacPocket
         [ca]
         basicConstraints = critical, CA:TRUE, pathlen:0
         keyUsage = critical, keyCertSign, cRLSign
@@ -122,7 +122,7 @@ final class LocalMode {
     /// A fresh certificate for this Mac's local name and addresses (397 days, the most iOS accepts),
     /// loaded straight into memory (nothing goes into the keychain).
     private func issue(name: String, ips: [String]) -> sec_identity_t? {
-        let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("duomac-local-\(UUID().uuidString)")
+        let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("macpocket-local-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: tmp) }
         do {
             try FileManager.default.createDirectory(at: tmp, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
@@ -208,19 +208,19 @@ final class LocalMode {
             <key>PayloadContent</key>
             <array>
                 <dict>
-                    <key>PayloadCertificateFileName</key><string>duo-mac-local.cer</string>
+                    <key>PayloadCertificateFileName</key><string>macpocket-local.cer</string>
                     <key>PayloadContent</key><data>\(der.base64EncodedString())</data>
-                    <key>PayloadDescription</key><string>Duo Mac on \(name): valid for local network names and addresses only.</string>
-                    <key>PayloadDisplayName</key><string>Duo Mac (\(name))</string>
-                    <key>PayloadIdentifier</key><string>com.riccardoconti.duomac.local.\(h.prefix(12)).cert</string>
+                    <key>PayloadDescription</key><string>MacPocket on \(name): valid for local network names and addresses only.</string>
+                    <key>PayloadDisplayName</key><string>MacPocket (\(name))</string>
+                    <key>PayloadIdentifier</key><string>com.macpocket.local.\(h.prefix(12)).cert</string>
                     <key>PayloadType</key><string>com.apple.security.root</string>
                     <key>PayloadUUID</key><string>\(uuid("cert"))</string>
                     <key>PayloadVersion</key><integer>1</integer>
                 </dict>
             </array>
-            <key>PayloadDescription</key><string>Lets Duo Mac connect straight to \(name) when your iPhone and the Mac are on the same Wi-Fi or hotspot. It only covers local network names, never websites.</string>
-            <key>PayloadDisplayName</key><string>Duo Mac: same Wi-Fi</string>
-            <key>PayloadIdentifier</key><string>com.riccardoconti.duomac.local.\(h.prefix(12))</string>
+            <key>PayloadDescription</key><string>Lets MacPocket connect straight to \(name) when your iPhone and the Mac are on the same Wi-Fi or hotspot. It only covers local network names, never websites.</string>
+            <key>PayloadDisplayName</key><string>MacPocket: same Wi-Fi</string>
+            <key>PayloadIdentifier</key><string>com.macpocket.local.\(h.prefix(12))</string>
             <key>PayloadType</key><string>Configuration</string>
             <key>PayloadUUID</key><string>\(uuid("profile"))</string>
             <key>PayloadVersion</key><integer>1</integer>

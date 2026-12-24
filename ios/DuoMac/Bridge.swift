@@ -10,6 +10,7 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
     var onTailnetLogin: (() -> Void)?
     weak var presenter: UIViewController?
     var onOpenMac: ((String, URL?) -> Void)?
+    var onPocketUI: (([String: Any]) -> Void)?
     /// The frames a second the page knows about (window.duoFPS).
     private var fps = 0
 
@@ -91,9 +92,10 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
     /// Runs before the page's own scripts.
     static var script: String {
         // The frames a second at launch (120 on ProMotion): the Mac sends that many. And whether this
-        // iPhone decodes HEVC in hardware.
+        // iPhone decodes HEVC in hardware, plus whether native iOS 26/27 Liquid Glass is mounted.
         base.replacingOccurrences(of: "__FPS__", with: String(NativeVideo.frameRate))
             .replacingOccurrences(of: "__HEVC__", with: VTIsHardwareDecodeSupported(kCMVideoCodecType_HEVC) ? "true" : "false")
+            .replacingOccurrences(of: "__LIQUID_GLASS__", with: PocketGlassOverlayView.isSupported ? "true" : "false")
     }
     private static let base = """
     (() => {
@@ -107,6 +109,7 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
         video: true,      // decodes and shows H.264 itself (NativeVideo.swift)
         hevc: __HEVC__,   // and HEVC (vconf's codec "hvc1…"/"hev1…")
         maxFPS: __FPS__,  // at launch; info's fps and window.duoFPS(n) follow Low Power Mode and heat
+        liquidGlass: __LIQUID_GLASS__, // native SwiftUI GlassEffectContainer overlay on iOS 26+
       };
       // The page's console and errors, also in the app's own log (seen over the cable: devicectl --console).
       for (const k of ['log', 'warn', 'error']) {
@@ -119,6 +122,14 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
       try { Object.defineProperty(Navigator.prototype, 'standalone', { get: () => true, configurable: true }); } catch (e) {}
     })();
     """
+
+    func sendPocketCommand(act: String, value: String? = nil) {
+        var payload: [String: Any] = ["act": act]
+        if let value { payload["value"] = value }
+        guard let data = try? JSONSerialization.data(withJSONObject: payload),
+              let json = String(data: data, encoding: .utf8) else { return }
+        web?.evaluateJavaScript("window.macPocketCommand && window.macPocketCommand(\(json))")
+    }
 
     func becameActive() {
         UIApplication.shared.isIdleTimerDisabled = awake
@@ -218,7 +229,7 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
             // or a link alone doesn't add one).
             guard let p = presenter else { return replyHandler(false, nil) }
             let a = UIAlertController(title: "Add “\(h.prefix { $0 != "." })”?",
-                                      message: "Only add Macs that are yours. Duo Mac will open it and can use this iPhone's microphone and clipboard for it.",
+                                      message: "Only add Macs that are yours. MacPocket will open it and can use this iPhone's microphone and clipboard for it.",
                                       preferredStyle: .alert)
             a.addAction(UIAlertAction(title: "Cancel", style: .cancel) { _ in replyHandler(false, nil) })
             a.addAction(UIAlertAction(title: "Add", style: .default) { _ in open() })
@@ -288,6 +299,12 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
             case .failed: st = "failed"
             }
             replyHandler(["state": st, "pct": pct, "bytes": WhisperEngine.bytes, "downloaded": w.isDownloaded], nil)
+
+        case "pocket-ui":
+            DispatchQueue.main.async { [weak self] in
+                self?.onPocketUI?(m)
+            }
+            replyHandler(nil, nil)
 
         case "find-mac":
             let port = UInt16(clamping: m["port"] as? Int ?? 8892)

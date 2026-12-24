@@ -222,7 +222,7 @@ final class TestPatternSource: FrameSource {
         // Menu bar
         ctx.setFillColor(CGColor(gray: 0, alpha: 0.35))
         ctx.fill(CGRect(x: 0, y: 0, width: W, height: 32))
-        text(ctx, "Nano      File      Edit      View      Window      Help", x: 22, y: 22, size: 14, weight: .medium, color: .white)
+        text(ctx, "MacPocket      File      Edit      View      Window      Help", x: 22, y: 22, size: 14, weight: .medium, color: .white)
 
         // Corner markers (to check nothing is cropped)
         ctx.setFillColor(CGColor(red: 0.3, green: 1, blue: 0.5, alpha: 1))
@@ -235,7 +235,7 @@ final class TestPatternSource: FrameSource {
         ctx.setFillColor(CGColor(gray: 0, alpha: 0.28))
         ctx.addPath(CGPath(roundedRect: card, cornerWidth: 26, cornerHeight: 26, transform: nil))
         ctx.fillPath()
-        text(ctx, "Duo Mac", x: 386, y: 232, size: 64, weight: .bold, color: .white)
+        text(ctx, "MacPocket", x: 386, y: 232, size: 64, weight: .bold, color: .white)
         text(ctx, "Test pattern — if you can read this, streaming works.", x: 388, y: 284, size: 22, weight: .regular,
              color: CGColor(gray: 1, alpha: 0.75))
         text(ctx, "Move the pointer, tap to click, two fingers to scroll, type below.", x: 388, y: 318, size: 18,

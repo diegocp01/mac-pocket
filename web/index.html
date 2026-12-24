@@ -6,16 +6,17 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Duo Mac">
+<meta name="apple-mobile-web-app-title" content="MacPocket">
 <meta name="theme-color" content="#000000">
 <meta name="format-detection" content="telephone=no">
 <meta name="duo-build" content="__DUO_BUILD__">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-180.png">
-<title>Duo Mac</title>
+<title>MacPocket</title>
 <link rel="stylesheet" href="app.css">
 <link rel="modulepreload" href="js/main.js">
+<link rel="modulepreload" href="js/pocketdock.js">
 <link rel="modulepreload" href="js/settings.js">
 <link rel="modulepreload" href="js/net.js">
 <link rel="modulepreload" href="js/screen.js">
@@ -67,7 +68,7 @@
         <svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6 10h1M9 10h1M12 10h1M15 10h1M18 10h1M7 14h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
       </button>
     </div>
-    <div id="chin"><span>Duo Mac</span></div>
+    <div id="chin"><span>MacPocket</span></div>
   </section>
 
   <section id="deck">
@@ -91,6 +92,9 @@
     <div id="lip"></div>
     <div id="keypop"></div>
   </section>
+
+  <div id="mic-live-pill" hidden role="status" aria-live="polite"></div>
+  <div id="pocket-dock" hidden></div>
 
   <div id="tools" hidden>
     <div id="tool-keys"></div>

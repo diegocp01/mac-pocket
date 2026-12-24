@@ -107,7 +107,7 @@ export class Speaker {
     const ms = navigator.mediaSession;
     if (ms && window.MediaMetadata) {
       ms.metadata = new MediaMetadata({
-        title: `${this.macName} Audio`, artist: 'Duo Mac',
+        title: `${this.macName} Audio`, artist: 'MacPocket',
         artwork: [{ src: new URL('../icon-512.png', import.meta.url).href, sizes: '512x512', type: 'image/png' }],
       });
       ms.playbackState = 'playing';

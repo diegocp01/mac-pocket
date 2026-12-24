@@ -194,7 +194,7 @@ final class ConnectionLog {
     }()
 
     init(dir: URL? = nil) {
-        let dir = dir ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/Duo Mac")
+        let dir = dir ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/MacPocket")
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         url = dir.appendingPathComponent("connections.log")
     }
@@ -614,7 +614,7 @@ final class AuthManager {
     private func lock(_ s: Session) {
         guard case .authed(let id) = s.stage else { return }
         revokeTickets(id)
-        log.add("\(s.clientName) locked Duo Mac")
+        log.add("\(s.clientName) locked MacPocket")
         s.ws.close()
     }
 

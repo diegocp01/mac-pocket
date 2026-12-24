@@ -18,10 +18,10 @@
 #include <stdatomic.h>
 #include <string.h>
 
-#define kPlugInBundleID "com.riccardoconti.duomac.microphone"
-#define kMicUID "DuoMacMicrophone_UID"
-#define kFeedUID "DuoMacMicrophoneFeed_UID"
-#define kModelUID "DuoMacMicrophone_ModelUID"
+#define kPlugInBundleID "com.macpocket.microphone"
+#define kMicUID "MacPocketMicrophone_UID"
+#define kFeedUID "MacPocketMicrophoneFeed_UID"
+#define kModelUID "MacPocketMicrophone_ModelUID"
 
 enum {
     kObjectID_PlugIn = kAudioObjectPlugInObject,
@@ -36,7 +36,7 @@ static const UInt32 kChannels = 1;
 static const UInt32 kRingFrames = 16384;            // also the zero-time-stamp period (~0.34 s)
 static const UInt32 kLatencyFrames = 0;
 static const UInt32 kSafetyFrames = 0;
-static const UInt32 kClockDomain = 0x44756f4d;      // 'DuoM': both devices run on the same clock
+static const UInt32 kClockDomain = 0x4D616350;      // 'MacP': both devices run on the same clock
 
 static AudioServerPlugInHostRef gHost = NULL;
 static pthread_mutex_t gStateMutex = PTHREAD_MUTEX_INITIALIZER;
@@ -87,8 +87,8 @@ static AudioServerPlugInDriverRef gDriverRef = &gInterfacePtr;
 
 // ───── Factory (named in Info.plist) ─────
 
-void* DuoMacMicrophone_Create(CFAllocatorRef inAllocator, CFUUIDRef inRequestedTypeUUID);
-void* DuoMacMicrophone_Create(CFAllocatorRef inAllocator, CFUUIDRef inRequestedTypeUUID) {
+void* MacPocketMicrophone_Create(CFAllocatorRef inAllocator, CFUUIDRef inRequestedTypeUUID);
+void* MacPocketMicrophone_Create(CFAllocatorRef inAllocator, CFUUIDRef inRequestedTypeUUID) {
     (void)inAllocator;
     if (CFEqual(inRequestedTypeUUID, kAudioServerPlugInTypeUUID)) return gDriverRef;
     return NULL;
@@ -287,7 +287,7 @@ static OSStatus DM_GetPropertyData(AudioServerPlugInDriverRef inDriver, AudioObj
         case kAudioObjectPropertyBaseClass: RETURN_VALUE(AudioClassID, kAudioObjectClassID);
         case kAudioObjectPropertyClass: RETURN_VALUE(AudioClassID, kAudioPlugInClassID);
         case kAudioObjectPropertyOwner: RETURN_VALUE(AudioObjectID, kAudioObjectUnknown);
-        case kAudioObjectPropertyManufacturer: RETURN_VALUE(CFStringRef, CFSTR("Duo Mac"));
+        case kAudioObjectPropertyManufacturer: RETURN_VALUE(CFStringRef, CFSTR("MacPocket"));
         case kAudioObjectPropertyOwnedObjects: case kAudioPlugInPropertyDeviceList: {
             AudioObjectID ids[2] = { kObjectID_Mic, kObjectID_Feed };
             UInt32 n = inDataSize / sizeof(AudioObjectID);
@@ -311,8 +311,8 @@ static OSStatus DM_GetPropertyData(AudioServerPlugInDriverRef inDriver, AudioObj
         case kAudioObjectPropertyBaseClass: RETURN_VALUE(AudioClassID, kAudioObjectClassID);
         case kAudioObjectPropertyClass: RETURN_VALUE(AudioClassID, kAudioDeviceClassID);
         case kAudioObjectPropertyOwner: RETURN_VALUE(AudioObjectID, kObjectID_PlugIn);
-        case kAudioObjectPropertyName: RETURN_VALUE(CFStringRef, mic ? CFSTR("Duo Mac Microphone") : CFSTR("Duo Mac Microphone Feed"));
-        case kAudioObjectPropertyManufacturer: RETURN_VALUE(CFStringRef, CFSTR("Duo Mac"));
+        case kAudioObjectPropertyName: RETURN_VALUE(CFStringRef, mic ? CFSTR("MacPocket Microphone") : CFSTR("MacPocket Microphone Feed"));
+        case kAudioObjectPropertyManufacturer: RETURN_VALUE(CFStringRef, CFSTR("MacPocket"));
         case kAudioDevicePropertyDeviceUID: RETURN_VALUE(CFStringRef, mic ? CFSTR(kMicUID) : CFSTR(kFeedUID));
         case kAudioDevicePropertyModelUID: RETURN_VALUE(CFStringRef, CFSTR(kModelUID));
         case kAudioDevicePropertyTransportType: RETURN_VALUE(UInt32, kAudioDeviceTransportTypeVirtual);

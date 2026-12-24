@@ -3,21 +3,21 @@
 <plist version="1.0">
 <dict>
   <key>CFBundleDevelopmentRegion</key><string>en</string>
-  <key>CFBundleExecutable</key><string>DuoMacMicrophone</string>
-  <key>CFBundleIdentifier</key><string>com.riccardoconti.duomac.microphone</string>
+  <key>CFBundleExecutable</key><string>MacPocketMicrophone</string>
+  <key>CFBundleIdentifier</key><string>com.macpocket.microphone</string>
   <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
-  <key>CFBundleName</key><string>Duo Mac Microphone</string>
+  <key>CFBundleName</key><string>MacPocket Microphone</string>
   <key>CFBundlePackageType</key><string>BNDL</string>
   <key>CFBundleShortVersionString</key><string>1.0</string>
   <key>CFBundleVersion</key><string>1</string>
   <key>CFPlugInFactories</key>
   <dict>
-    <key>6A3E1C52-8C2B-4E5E-9C1F-2D7B5A9E0D11</key><string>DuoMacMicrophone_Create</string>
+    <key>7B4F2D63-9D3C-4F6F-8D2E-3E8C6B0F1E22</key><string>MacPocketMicrophone_Create</string>
   </dict>
   <key>CFPlugInTypes</key>
   <dict>
     <key>443ABAB8-E7B3-491A-B985-BEB9187030DB</key>
-    <array><string>6A3E1C52-8C2B-4E5E-9C1F-2D7B5A9E0D11</string></array>
+    <array><string>7B4F2D63-9D3C-4F6F-8D2E-3E8C6B0F1E22</string></array>
   </dict>
   <key>AudioServerPlugIn_MachServices</key><array/>
 </dict>

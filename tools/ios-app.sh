@@ -15,11 +15,11 @@
 set -uo pipefail
 
 MODE="${1:-}"
-SUPPORT="$HOME/Library/Application Support/Duo Mac"
+SUPPORT="$HOME/Library/Application Support/MacPocket"
 WORK="$SUPPORT/ios-app"            # a copy of ios/ + this script: the hourly job can't read ~/Documents
 STATE="$WORK/state"
 LOG="$WORK/log.txt"
-LABEL="com.riccardoconti.duomac.ios-refresh"
+LABEL="com.macpocket.ios-refresh"
 AGENT="$HOME/Library/LaunchAgents/$LABEL.plist"
 REFRESH_BEFORE=$((36 * 3600))      # reinstall when less than this is left
 mkdir -p "$WORK"
@@ -105,8 +105,8 @@ NAME="${NAME//_/ }"
 if [ "$MODE" = "--refresh" ] && [ -n "$EXPIRES" ] && [ $((EXPIRES - NOW)) -gt 21600 ]; then
   P="$WORK/procs.json"
   if /usr/bin/xcrun devicectl device info processes --device "$DEVICE" --json-output "$P" >/dev/null 2>&1 \
-     && grep -q 'Duo%20Mac.app/\|Duo Mac.app/' "$P"; then
-    say "Duo Mac is open on $NAME: renewing later"
+     && grep -q 'MacPocket.app/' "$P"; then
+    say "MacPocket is open on $NAME: renewing later"
     exit 0
   fi
 fi
@@ -132,7 +132,7 @@ if [ ! -f "$SRC/Tailscale/libtailscale_ios.a" ] && [ -x "$HERE/tools/build-libta
 fi
 
 # ── Build ──
-say "Building Duo Mac for $NAME (team $TEAM, Mac at $HOST)…"
+say "Building MacPocket for $NAME (team $TEAM, Mac at $HOST)…"
 if [ "$SRC" != "$WORK/ios" ]; then rsync -a --delete "$SRC/" "$WORK/ios/"; cp "$0" "$WORK/ios-app.sh"; fi
 DD="$WORK/build"
 build() {
@@ -147,7 +147,7 @@ if ! build ${RENEWED:+clean} build && ! { grep -q "mobileprovision" "$WORK/xcode
   say "Build failed (full log: $WORK/xcodebuild.log)"
   exit 1
 fi
-APP="$DD/Build/Products/Release-iphoneos/Duo Mac.app"
+APP="$DD/Build/Products/Release-iphoneos/MacPocket.app"
 
 # ── Install ──
 if ! /usr/bin/xcrun devicectl device install app --device "$DEVICE" "$APP" > "$WORK/install.log" 2>&1; then

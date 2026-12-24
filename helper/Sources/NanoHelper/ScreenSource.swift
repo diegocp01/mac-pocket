@@ -108,7 +108,7 @@ final class ScreenSource: NSObject, FrameSource, SCStreamOutput, SCStreamDelegat
     func refreshInfo() {
         if let t = targetDisplayID {
             info = DisplayInfo.resolve(id: t)
-            if info.name == "Display" { info.name = "Duo Mac" }
+            if info.name == "Display" { info.name = "MacPocket" }
         } else {
             info = DisplayInfo.resolve(index: displayIndex)
         }

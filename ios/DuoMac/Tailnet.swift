@@ -47,7 +47,7 @@ final class Tailnet {
             try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
             let sd = tailscale_new()
             tailscale_set_dir(sd, dir.path)
-            tailscale_set_hostname(sd, "duo-mac-iphone")
+            tailscale_set_hostname(sd, "macpocket-iphone")
             tailscale_set_logfd(sd, -1)
             guard tailscale_start(sd) == 0 else {
                 let e = Self.error(sd)

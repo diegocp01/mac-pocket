@@ -40,7 +40,7 @@ struct DuoMacLockScreenView: View {
             HStack(spacing: 8) {
                 Image(systemName: "laptopcomputer")
                     .font(.title2)
-                Text("Duo Mac")
+                Text("MacPocket")
                     .font(.headline)
                     .widgetAccentable()
             }
@@ -61,8 +61,8 @@ struct DuoMacLockScreenWidget: Widget {
             DuoMacLockScreenView()
                 .containerBackground(for: .widget) { Color.clear }
         }
-        .configurationDisplayName("Duo Mac")
-        .description("Opens Duo Mac.")
+        .configurationDisplayName("MacPocket")
+        .description("Opens MacPocket.")
         .supportedFamilies([.accessoryCircular, .accessoryRectangular])
     }
 }
@@ -71,12 +71,12 @@ struct DuoMacLockScreenWidget: Widget {
 
 struct DuoMacControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
-        StaticControlConfiguration(kind: "com.riccardoconti.duomac.phone.widget.open") {
+        StaticControlConfiguration(kind: "com.macpocket.phone.widget.open") {
             ControlWidgetButton(action: OpenDuoMacIntent()) {
-                Label("Duo Mac", systemImage: "laptopcomputer")
+                Label("MacPocket", systemImage: "laptopcomputer")
             }
         }
-        .displayName("Open Duo Mac")
-        .description("Opens Duo Mac.")
+        .displayName("Open MacPocket")
+        .description("Opens MacPocket.")
     }
 }

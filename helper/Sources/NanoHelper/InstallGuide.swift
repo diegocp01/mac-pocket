@@ -23,14 +23,14 @@ enum PhoneBrowser: String, CaseIterable, Identifiable {
             (.shareSheet, Text("Tap **View More**")),
             (.shareList, Text("Tap **Add to Home Screen**")),
             (.addDialog, Text("Tap **Add**")),
-            (.home, Text("Open **Duo Mac** from the Home Screen")),
+            (.home, Text("Open **MacPocket** from the Home Screen")),
         ]
         case .chrome: [
             (.chromeBar, Text("Tap \(Image(systemName: "square.and.arrow.up")) in the address bar")),
             (.shareSheet, Text("Tap **View More**")),
             (.shareList, Text("Tap **Add to Home Screen**")),
             (.addDialog, Text("Tap **Add**")),
-            (.home, Text("Open **Duo Mac** from the Home Screen")),
+            (.home, Text("Open **MacPocket** from the Home Screen")),
         ]
         }
     }
@@ -213,7 +213,7 @@ struct PhoneMock: View {
                 HStack(spacing: 0.6 * u) {
                     appIcon(2.6 * u)
                     VStack(alignment: .leading, spacing: 0.1 * u) {
-                        Text("Duo Mac").font(.system(size: 0.85 * u, weight: .bold))
+                        Text("MacPocket").font(.system(size: 0.85 * u, weight: .bold))
                         Text("…ts.net").font(.system(size: 0.65 * u)).foregroundStyle(.secondary)
                     }
                 }
@@ -244,7 +244,7 @@ struct PhoneMock: View {
                 HStack(spacing: 0.6 * u) {
                     appIcon(3 * u)
                     VStack(alignment: .leading, spacing: 0.1 * u) {
-                        Text("Duo Mac").font(.system(size: 0.78 * u))
+                        Text("MacPocket").font(.system(size: 0.78 * u))
                         Text("https://…ts.net").font(.system(size: 0.62 * u)).foregroundStyle(.secondary)
                     }
                     Spacer(minLength: 0)
@@ -271,7 +271,7 @@ struct PhoneMock: View {
                             if i == 9 {
                                 VStack(spacing: 0.25 * u) {
                                     appIcon(2.5 * u).tapTarget(u, radius: 1.1 * u)
-                                    Text("Duo Mac").font(.system(size: 0.55 * u)).lineLimit(1).fixedSize()
+                                    Text("MacPocket").font(.system(size: 0.55 * u)).lineLimit(1).fixedSize()
                                 }
                             } else {
                                 RoundedRectangle(cornerRadius: 0.75 * u, style: .continuous).fill(.white.opacity(0.2)).frame(width: 2.5 * u, height: 2.5 * u)

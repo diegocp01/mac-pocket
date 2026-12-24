@@ -38,7 +38,10 @@ export const DEFAULTS = {
   touchId: '',          // where its Touch ID is (main.js TOUCH_ID_SPOTS): '' until the first passkey
   seenDuo: false,       // this phone has opened up into an iPhone Duo's inner screen
   duoShort: 0,          // that inner screen's short side (CSS px), to tell folded from unfolded
-  defaultsRev: 7,       // bumped when a default changes for everyone (see upgrade)
+  pocketDock: true,     // MacPocket floating Liquid Glass control bar (Keyboard, Trackpad, Mic, Settings)
+  dockAlign: 'right',   // left | center | right along the fold seam
+  dockCollapsed: false, // compact orb when minimized
+  defaultsRev: 8,       // bumped when a default changes for everyone (see upgrade)
 };
 
 /** Settings saved before defaults changed take the new defaults for those keys. */

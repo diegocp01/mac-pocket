@@ -12,8 +12,8 @@ final class Launcher: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         guard let helper = findHelper() else {
-            fail("The Duo Mac helper hasn't been built yet.",
-                 "Open Terminal in the macbook-nano folder and run ./build.sh, then open Duo Mac again.")
+            fail("The MacPocket helper hasn't been built yet.",
+                 "Open Terminal in the mac-pocket folder and run ./build.sh, then open MacPocket again.")
             return
         }
         let p = Process()
@@ -29,7 +29,7 @@ final class Launcher: NSObject, NSApplicationDelegate {
             try p.run()
             child = p
         } catch {
-            fail("Couldn't start the Duo Mac helper.", error.localizedDescription)
+            fail("Couldn't start the MacPocket helper.", error.localizedDescription)
             return
         }
         // Let the helper bring its window to the front (macOS 14 cooperative activation).
@@ -46,7 +46,7 @@ final class Launcher: NSObject, NSApplicationDelegate {
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         // Opening the app again while it runs: ask the helper to show its window.
         DistributedNotificationCenter.default().postNotificationName(
-            Notification.Name("com.riccardoconti.duomac.show"), object: nil, userInfo: nil, deliverImmediately: true)
+            Notification.Name("com.macpocket.app.show"), object: nil, userInfo: nil, deliverImmediately: true)
         if let pid = child?.processIdentifier, let app = NSRunningApplication(processIdentifier: pid) {
             NSApp.yieldActivation(to: app)
             app.activate()
@@ -65,8 +65,8 @@ final class Launcher: NSObject, NSApplicationDelegate {
         // Installed copy first (./build.sh puts it there): it lives outside ~/Documents, so macOS
         // doesn't stop the helper to ask for Documents access.
         var candidates = [FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library/Application Support/Duo Mac/Duo Mac")]
-        candidates.append(Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent("build/Duo Mac"))
+            .appendingPathComponent("Library/Application Support/MacPocket/MacPocket")]
+        candidates.append(Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent("build/MacPocket"))
         if let p = Bundle.main.object(forInfoDictionaryKey: "NanoHelperPath") as? String {
             candidates.append(URL(fileURLWithPath: p))
         }

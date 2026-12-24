@@ -15,14 +15,17 @@ const CHUNK = 480; // 20 ms
 const within = (p, ms, what) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error(`${what} timed out`)), ms))]);
 
 export class Mic {
-  constructor(send) {
+  constructor(send, hooks = {}) {
     this.send = send; // (ArrayBuffer) => void
+    this.onState = hooks.onState || null; // ({ running, starting }) => void
+    this.onLevel = hooks.onLevel || null; // (0..1) => void
     this.running = false;
     this.starting = null;
     this.pos = 0;
     this.out = new Int16Array(CHUNK);
     this.n = 0;
     this.chunks = 0; // sent since start()
+    this.level = 0;
   }
 
   /** Ask for the microphone and start streaming. Resolves to true when it's running. */
@@ -30,12 +33,15 @@ export class Mic {
     if (this.running) return Promise.resolve(true);
     if (this.starting) return this.starting;
     this.chunks = 0;
+    this.onState?.({ running: false, starting: true });
     this.starting = this.open().then(() => {
       this.running = true;
+      this.onState?.({ running: true, starting: false });
       return true;
     }, (err) => {
       this.close();
       this.error = err?.name || String(err);
+      this.onState?.({ running: false, starting: false });
       return false;
     }).finally(() => { this.starting = null; });
     return this.starting;
@@ -76,6 +82,13 @@ export class Mic {
   /** Resample to 24 kHz (averaging what falls in each step), pack 20 ms at a time. */
   push(input) {
     const step = this.step;
+    let sumSq = 0;
+    for (let i = 0; i < input.length; i++) sumSq += input[i] * input[i];
+    const rms = Math.sqrt(sumSq / Math.max(1, input.length));
+    const norm = Math.min(1, rms * 6.5);
+    this.level = this.level * 0.55 + norm * 0.45;
+    this.onLevel?.(this.level);
+
     while (this.pos < input.length) {
       const a = Math.floor(this.pos), b = Math.min(input.length, Math.floor(this.pos + step));
       let sum = 0;
@@ -96,8 +109,14 @@ export class Mic {
   }
 
   stop() {
+    const was = this.running || !!this.starting;
     this.running = false;
+    this.level = 0;
     this.close();
+    if (was) {
+      this.onLevel?.(0);
+      this.onState?.({ running: false, starting: false });
+    }
   }
 
   /** What the microphone is doing, for the log when no audio comes out of it. */

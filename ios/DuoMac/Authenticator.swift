@@ -43,7 +43,7 @@ enum Authenticator {
                 var priv: [String: Any] = [
                     kSecAttrIsPermanent as String: true,
                     kSecAttrApplicationTag as String: Data((tagPrefix + credID).utf8),
-                    kSecAttrLabel as String: "Duo Mac (\(rpId))",
+                    kSecAttrLabel as String: "MacPocket (\(rpId))",
                 ]
                 var attrs: [String: Any] = [
                     kSecAttrKeyType as String: kSecAttrKeyTypeECSECPrimeRandom,

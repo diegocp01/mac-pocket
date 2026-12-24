@@ -10,9 +10,9 @@ final class BuiltinTailnet {
     /// Inside a small app of its own, so a VPN's per-app split tunnelling can list it; the loose copy
     /// of older installs otherwise.
     static var binary: URL {
-        let base = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/Duo Mac")
-        let app = base.appendingPathComponent("Duo Mac Tailscale.app/Contents/MacOS/duo-mac-tailnet")
-        return FileManager.default.isExecutableFile(atPath: app.path) ? app : base.appendingPathComponent(".bin/duo-mac-tailnet")
+        let base = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/MacPocket")
+        let app = base.appendingPathComponent("MacPocket Tailscale.app/Contents/MacOS/macpocket-tailnet")
+        return FileManager.default.isExecutableFile(atPath: app.path) ? app : base.appendingPathComponent(".bin/macpocket-tailnet")
     }
     static var isInstalled: Bool { FileManager.default.isExecutableFile(atPath: binary.path) }
 
@@ -37,7 +37,7 @@ final class BuiltinTailnet {
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let p = Process()
         p.executableURL = BuiltinTailnet.binary
-        p.arguments = ["-dir", dir.path, "-hostname", "duo-mac", "-target", target]
+        p.arguments = ["-dir", dir.path, "-hostname", "macpocket", "-target", target]
         var env = ProcessInfo.processInfo.environment
         env["DUO_TAILNET_TOKEN"] = token
         p.environment = env

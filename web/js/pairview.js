@@ -53,13 +53,13 @@ const MAC_SVG = `<svg class="pv-mac" viewBox="0 0 320 214" aria-hidden="true">
 
     <g class="pv-menu">
       <rect x="196" y="25" width="104" height="74" rx="7" fill="rgba(44,44,50,.97)" stroke="rgba(255,255,255,.14)"/>
-      <text x="205" y="38" font-size="7" font-weight="600" fill="#fff" font-family="-apple-system, system-ui">Duo Mac</text>
+      <text x="205" y="38" font-size="7" font-weight="600" fill="#fff" font-family="-apple-system, system-ui">MacPocket</text>
       <text x="205" y="48" font-size="5.6" fill="rgba(255,255,255,.55)" font-family="-apple-system, system-ui">Waiting for your iPhone</text>
       <rect x="203" y="53" width="90" height=".6" fill="rgba(255,255,255,.14)"/>
       <rect class="pv-hl" x="200" y="57" width="96" height="11" rx="3" fill="#0a84ff"/>
       <text x="206" y="64.8" font-size="6.4" fill="#fff" font-family="-apple-system, system-ui">＋ Add iPhone…</text>
       <text x="206" y="77" font-size="6.4" fill="rgba(255,255,255,.85)" font-family="-apple-system, system-ui">⚙︎ Settings…</text>
-      <text x="206" y="89" font-size="6.4" fill="rgba(255,255,255,.85)" font-family="-apple-system, system-ui">⏻ Quit Duo Mac</text>
+      <text x="206" y="89" font-size="6.4" fill="rgba(255,255,255,.85)" font-family="-apple-system, system-ui">⏻ Quit MacPocket</text>
     </g>
 
     <g class="pv-win">
@@ -86,7 +86,7 @@ export class PairView {
       <div class="pv-anim">
         ${MAC_SVG}
         <ol class="pv-steps">
-          <li class="pv-s1"><b>1</b>Click <span class="pv-chip">${'<svg viewBox="0 0 16 12"><rect x="3" y="1.5" width="10" height="6.5" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M1 10.3h14" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>'}</span> Duo Mac in the Mac’s menu bar</li>
+          <li class="pv-s1"><b>1</b>Click <span class="pv-chip">${'<svg viewBox="0 0 16 12"><rect x="3" y="1.5" width="10" height="6.5" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M1 10.3h14" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>'}</span> MacPocket in the Mac’s menu bar</li>
           <li class="pv-s2"><b>2</b>Choose <em>Add iPhone…</em></li>
           <li class="pv-s3"><b>3</b>Scan the QR code, or type the code below</li>
         </ol>

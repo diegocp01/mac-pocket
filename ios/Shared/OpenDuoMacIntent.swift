@@ -5,8 +5,8 @@ import AppIntents
 // which the system needs so that running it from a control can open the app.
 
 struct OpenDuoMacIntent: AppIntent {
-    static let title: LocalizedStringResource = "Open Duo Mac"
-    static let description = IntentDescription("Opens Duo Mac.")
+    static let title: LocalizedStringResource = "Open MacPocket"
+    static let description = IntentDescription("Opens MacPocket.")
     static let openAppWhenRun = true
 
     @MainActor

@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>Duo Mac</string>
+	<string>MacPocket</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -40,7 +40,7 @@
 		<true/>
 	</dict>
 	<key>NSCameraUsageDescription</key>
-	<string>Scans the pairing QR code shown by Duo Mac on your Mac.</string>
+	<string>Scans the pairing QR code shown by MacPocket on your Mac.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Face ID unlocks your Mac.</string>
 	<key>NSMicrophoneUsageDescription</key>
@@ -48,7 +48,7 @@
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>Dictation turns what you say into text typed on your Mac.</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Duo Mac connects straight to your Mac when it's on the same Wi-Fi or on this iPhone's hotspot.</string>
+	<string>MacPocket connects straight to your Mac when it's on the same Wi-Fi or on this iPhone's hotspot.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

@@ -77,7 +77,7 @@ export function createPasskey(o) {
   if (native) return nativeCall({ t: 'passkey-create', rpId: o.rpId, challenge: o.challenge });
   return navigator.credentials.create({
     publicKey: {
-      rp: { id: o.rpId, name: 'Duo Mac' },
+      rp: { id: o.rpId, name: 'MacPocket' },
       user: { id: unb64u(o.userId), name: o.userName, displayName: o.userName },
       challenge: unb64u(o.challenge),
       pubKeyCredParams: [{ type: 'public-key', alg: -7 }],

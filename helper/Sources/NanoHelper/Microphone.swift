@@ -10,9 +10,9 @@ import Foundation
 /// The phone only records while some app is listening to the microphone (`onListening` says when),
 /// so its microphone isn't on the whole time.
 final class Microphone {
-    static let deviceUID = "DuoMacMicrophone_UID"
-    static let feedUID = "DuoMacMicrophoneFeed_UID"
-    static let driverName = "DuoMacMicrophone.driver"
+    static let deviceUID = "MacPocketMicrophone_UID"
+    static let feedUID = "MacPocketMicrophoneFeed_UID"
+    static let driverName = "MacPocketMicrophone.driver"
     static let installedPath = "/Library/Audio/Plug-Ins/HAL/" + driverName
 
     private let lock = NSLock()
@@ -85,7 +85,7 @@ final class Microphone {
             "set src to quoted form of item 1 of argv",
             "set dest to quoted form of item 2 of argv",
             "set owner to quoted form of item 3 of argv",
-            #"do shell script "test -d " & src & " && test ! -L " & src & " && test \"$(/usr/bin/stat -f %u " & src & ")\" = " & owner & " && /bin/mkdir -p /Library/Audio/Plug-Ins/HAL && /bin/rm -rf " & dest & " && /bin/cp -R " & src & " " & dest & " && /usr/sbin/chown -R root:wheel " & dest & " && /usr/bin/killall coreaudiod" with prompt "Duo Mac wants to add the Duo Mac Microphone." with administrator privileges"#,
+            #"do shell script "test -d " & src & " && test ! -L " & src & " && test \"$(/usr/bin/stat -f %u " & src & ")\" = " & owner & " && /bin/mkdir -p /Library/Audio/Plug-Ins/HAL && /bin/rm -rf " & dest & " && /bin/cp -R " & src & " " & dest & " && /usr/sbin/chown -R root:wheel " & dest & " && /usr/bin/killall coreaudiod" with prompt "MacPocket wants to add the MacPocket Microphone." with administrator privileges"#,
             "end run",
         ]
         DispatchQueue.global().async {
@@ -112,9 +112,9 @@ final class Microphone {
     /// a real folder (a link could point the copy somewhere else) that belongs to this Mac account.
     static func sourceProblem(_ path: String) -> String? {
         var st = stat()
-        guard lstat(path, &st) == 0 else { return "The driver isn't there (\(path)). Run ./build.sh in the duo-mac folder, then try again." }
+        guard lstat(path, &st) == 0 else { return "The driver isn't there (\(path)). Run ./build.sh in the mac-pocket folder, then try again." }
         guard st.st_mode & S_IFMT == S_IFDIR, st.st_uid == getuid() else {
-            return "The driver at \(path) is a link, or not a folder of yours, so Duo Mac won't add it. Run ./build.sh in the duo-mac folder, then try again."
+            return "The driver at \(path) is a link, or not a folder of yours, so MacPocket won't add it. Run ./build.sh in the mac-pocket folder, then try again."
         }
         return nil
     }
@@ -124,7 +124,7 @@ final class Microphone {
     func start() -> Bool {
         if active { return true }
         guard let dev = Microphone.deviceID(), let feed = Microphone.deviceID(Microphone.feedUID) else {
-            Log.warn("Microphone: the Duo Mac Microphone is \(Microphone.needsUpdate ? "out of date" : "not installed")")
+            Log.warn("Microphone: the MacPocket Microphone is \(Microphone.needsUpdate ? "out of date" : "not installed")")
             return false
         }
         // Play into the feed, not the speakers. (Never into the microphone itself: opening a device
@@ -266,7 +266,7 @@ final class Microphone {
         let listened = mic.map { Microphone.isRunningSomewhere($0) } ?? false
         let def = Microphone.defaultInput() == mic
         Log.info("Microphone: \(r) chunks from the iPhone (loudest \(db) dB), \(pl / 48) ms played into the feed, \(st / 48) ms of gaps; "
-                 + "the Duo Mac Microphone is \(def ? "" : "NOT ")the default input, \(listened ? "and an app is listening" : "no app is listening")")
+                 + "the MacPocket Microphone is \(def ? "" : "NOT ")the default input, \(listened ? "and an app is listening" : "no app is listening")")
     }
 
     static func isRunningSomewhere(_ id: AudioDeviceID) -> Bool {

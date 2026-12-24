@@ -66,7 +66,7 @@ final class NanoDisplay {
         if display == nil {
             let d = CGVirtualDisplayDescriptor()
             d.setDispatchQueue(DispatchQueue.main)
-            d.name = "Duo Mac"
+            d.name = "MacPocket"
             d.maxPixelsWide = 4096
             d.maxPixelsHigh = 4096
             d.sizeInMillimeters = CGSize(width: 300, height: 200)

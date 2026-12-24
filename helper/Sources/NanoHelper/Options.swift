@@ -50,7 +50,7 @@ struct Options {
     }
 
     static let usage = """
-    Duo Mac helper
+    MacPocket helper
 
       --headless        no window; print the pairing QR code in the terminal
       --port N          listen on port N (default 8890)

@@ -107,7 +107,7 @@ function macsGroup(m) {
     ${m.list.map((x) => `<div class="item mac-item"><span class="macpic">${x.picture ? `<img src="${esc(x.picture)}" alt="">` : macPicture(x)}</span><span class="l">${label(x)}<small>${esc(x.product || x.host.split('.')[0])}</small></span>
       ${x.current ? '<span class="state on">In use</span>'
         : `<button type="button" class="btn blue" data-mac-open="${esc(x.host)}">Switch</button><button type="button" class="btn" data-mac-remove="${esc(x.host)}">Remove</button>`}</div>`).join('')}
-    <div class="item"><span class="l">Add a Mac<small>On that Mac: Duo Mac › Add iPhone…, then scan its QR code. Or type its name as the Tailscale app lists it.</small></span>
+    <div class="item"><span class="l">Add a Mac<small>On that Mac: MacPocket › Add iPhone…, then scan its QR code. Or type its name as the Tailscale app lists it.</small></span>
       <button type="button" class="btn blue" data-act="macScan">Scan…</button><button type="button" class="btn" data-act="macType">Type…</button></div>
   </div></div>`;
 }
@@ -153,7 +153,7 @@ function tailnetRow(t) {
   const [note, btn] = !t.enabled ? ['Off: the Tailscale app’s VPN is needed away from the Mac’s network.', '<button type="button" class="btn" data-act="tailnetOn">Turn On</button>']
     : t.state === 'running' ? ['On: reaches the Mac without the Tailscale VPN.', '<button type="button" class="btn" data-act="tailnetOff">Turn Off</button>']
     : t.state === 'needs-login' ? ['Sign in once, and the Tailscale VPN can stay off.', '<button type="button" class="btn blue" data-act="tailnetLogin">Sign In…</button>']
-    : t.state === 'needs-approval' ? ['Signed in; waiting for approval in the Tailscale admin console (Machines › duo-mac-iphone › Approve).', '']
+    : t.state === 'needs-approval' ? ['Signed in; waiting for approval in the Tailscale admin console (Machines › macpocket-iphone › Approve).', '']
     : t.state === 'failed' ? ['Didn’t start. Turn it off and on again.', '<button type="button" class="btn" data-act="tailnetOff">Turn Off</button>']
     : ['Starting…', ''];
   return `<div class="item"><span class="l">Tailscale in this app<small>${note}</small></span>${btn}</div>`;
@@ -476,7 +476,7 @@ export class Sheet {
       ? { note: 'Straight to the Mac: the fastest way, and it works without internet.', state: '<span class="state on">In use</span>' }
       : i.localTrusted
         ? { note: 'Set up. Used by itself whenever this iPhone and the Mac are on the same Wi-Fi, or the Mac is on this iPhone’s hotspot.', state: '<span class="state">Not in use</span>' }
-        : { note: 'Connects straight to the Mac when you’re on the same network (or it’s on your hotspot), once this iPhone trusts it. One-time setup: install the profile, then Settings › General › About › Certificate Trust Settings › turn on Duo Mac.',
+        : { note: 'Connects straight to the Mac when you’re on the same network (or it’s on your hotspot), once this iPhone trusts it. One-time setup: install the profile, then Settings › General › About › Certificate Trust Settings › turn on MacPocket.',
             state: '<button type="button" class="btn" data-act="localSetup">Set up…</button>' };
     const L = settings.layout, keys = L === 'laptop' || L === 'keyboard' || L === 'remote';
     const layoutNote = L === 'remote'
@@ -488,8 +488,8 @@ export class Sheet {
   <div class="about">
     <img src="icon-180.png" alt="">
     <div>
-      <div class="t">Duo Mac</div>
-      <div class="d">Fold-inch, 2026 · Duo edition<br>
+      <div class="t">MacPocket</div>
+      <div class="d">iPhone Duo Edition · Built on Duo Mac<br>
         Brain: ${esc(mac.name || 'your Mac')}${mac.chip ? ` (${esc(mac.chip)}${mac.memory ? `, ${mac.memory} GB` : ''})` : ''}<br>
         ${esc(mac.os || '')}${pt ? ` · Display ${pt}` : ''}${i.layout ? `<br>Keyboard: ${esc(i.layout)}` : ''}
         ${i.test ? '<br><b style="color:#ffb340">Test pattern mode</b>' : ''}</div>
@@ -513,6 +513,7 @@ export class Sheet {
     ${L === 'laptop' ? cards('theme', 'Finish', [['spaceblack', 'Space Black', keyboardArt(false)], ['silver', 'Silver', keyboardArt(true)]]) : ''}
     ${settings.seenDuo ? cards('foldCloses', 'When folded', [['true', 'Closed lid', foldArt(true)], ['false', 'Keep using it', foldArt(false)]],
       settings.foldCloses ? 'Shows a closed MacBook and lets the Mac sleep.' : 'Screen only, and the whole screen is a trackpad.') : ''}
+    ${L === 'remote' ? '' : toggle('pocketDock', 'Floating Liquid Glass control', 'Quickly switch between Keyboard, Full Trackpad, Microphone, and Settings. Drag sideways to reposition.')}
     ${L === 'remote' ? '' : toolButtonsRow()}
   </div></div>
 
@@ -546,8 +547,8 @@ export class Sheet {
     ${iconToggle('macSound', 'Play the Mac’s sound here', 'Music, videos, calls and alerts from the Mac, on this iPhone’s speaker', SPEAKER_ICON, 'linear-gradient(#5ac8fa, #0a84ff)')}
     <div class="item icon-item"><span class="ico mic-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M6 11a6 6 0 0 0 12 0M12 17v3.5M9 20.5h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>
       <label for="s-mic">Use this iPhone’s microphone${i.micInstalled === false
-        ? `<small class="warn">⚠︎ Not on your Mac yet. ${i.micUpdate ? 'Update' : 'Add'} the Duo Mac Microphone there: menu bar › Settings… › General › ${i.micUpdate ? 'Update…' : 'Install…'}</small>`
-        : '<small>Dictation, calls and voice modes on the Mac hear this iPhone. It only records while a Mac app is listening.</small>'}</label>
+        ? `<small class="warn">⚠︎ Not on your Mac yet. ${i.micUpdate ? 'Update' : 'Add'} the MacPocket Microphone there: menu bar › Settings… › General › ${i.micUpdate ? 'Update…' : 'Install…'}</small>`
+        : '<small>Dictation, calls and voice modes on the Mac hear this iPhone. It only records while a Mac app is listening, with a live indicator on screen.</small>'}</label>
       <input type="checkbox" switch id="s-mic" data-k="mic" ${settings.mic ? 'checked' : ''}></div>
     ${keys ? iconToggle('sounds', 'Key clicks', '', CLICK_ICON, 'linear-gradient(#8e8e93, #636366)') : ''}
     ${iconToggle('padSounds', 'Trackpad and button clicks', 'The click when you hold to drag, and on the shortcut buttons', PAD_ICON, 'linear-gradient(#8e8e93, #636366)')}

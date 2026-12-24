@@ -63,12 +63,12 @@ struct StatusActions {
         }
     }
 
-    /// Adds the Duo Mac Microphone (asks for an administrator password).
+    /// Adds the MacPocket Microphone (asks for an administrator password).
     func installMicrophone() {
         guard let src = core.microphoneDriverSource else {
             let a = NSAlert()
             a.messageText = "The microphone driver isn't built yet"
-            a.informativeText = "Run ./build.sh in the duo-mac folder, then try again."
+            a.informativeText = "Run ./build.sh in the mac-pocket folder, then try again."
             a.runModal()
             return
         }
@@ -78,7 +78,7 @@ struct StatusActions {
             Log.info("Microphone install: \(ok ? "done" : "failed: \(message ?? "")")")
             if !ok, let message, !message.contains("-128") { // -128: cancelled
                 let a = NSAlert()
-                a.messageText = "Couldn't add the Duo Mac Microphone"
+                a.messageText = "Couldn't add the MacPocket Microphone"
                 a.informativeText = message
                 a.runModal()
             }
@@ -198,16 +198,16 @@ final class StatusItemController: NSObject {
         guard let img = NSImage(contentsOf: core.webRoot.appendingPathComponent("menubar-icon.png")) else { return nil }
         img.size = NSSize(width: 29, height: 18) // the PNG is @2x
         img.isTemplate = true
-        img.accessibilityDescription = "Duo Mac"
+        img.accessibilityDescription = "MacPocket"
         return img
     }()
 
     private func update() {
         guard let b = item.button else { return }
         let m = core.model, problem = m.problem
-        b.image = glyph ?? NSImage(systemSymbolName: "laptopcomputer.and.iphone", accessibilityDescription: "Duo Mac")
+        b.image = glyph ?? NSImage(systemSymbolName: "laptopcomputer.and.iphone", accessibilityDescription: "MacPocket")
         b.contentTintColor = m.connected ? .systemGreen : nil
-        b.toolTip = problem.map { "Duo Mac: \($0.text)" } ?? (m.connected ? "Duo Mac: \(m.clientName)" : "Duo Mac")
+        b.toolTip = problem.map { "MacPocket: \($0.text)" } ?? (m.connected ? "MacPocket: \(m.clientName)" : "MacPocket")
         b.setAccessibilityValue(problem?.text)
         // Top right of the icon.
         badge.setFrameOrigin(NSPoint(x: b.bounds.maxX - badge.frame.width - 1,
@@ -340,7 +340,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 .sink { [weak self] _ in DispatchQueue.main.async { self?.updateActivationPolicy() } },
         ]
         DistributedNotificationCenter.default().addObserver(self, selector: #selector(showFromLauncher),
-                                                            name: Notification.Name("com.riccardoconti.duomac.show"), object: nil)
+                                                            name: Notification.Name("com.macpocket.app.show"), object: nil)
         // First run, or something still missing: the setup guide. Otherwise stay in the menu bar.
         // (The model fills in a moment after launch: Tailscale and the paired devices load async.)
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.checkSetupAtLaunch(tries: 0) }
@@ -406,7 +406,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if settingsWindow == nil {
             let view = SettingsView(model: core.model, router: router, actions: StatusActions(core: core),
                                     openGuide: { [weak self] in self?.showGuide() })
-            settingsWindow = makeWindow(view, title: "Duo Mac", size: NSSize(width: 680, height: 470), resizable: true)
+            settingsWindow = makeWindow(view, title: "MacPocket", size: NSSize(width: 680, height: 470), resizable: true)
             settingsWindow?.toolbarStyle = .unified
         }
         present(settingsWindow)
@@ -417,7 +417,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if guideWindow == nil {
             let view = SetupGuideView(model: core.model, actions: StatusActions(core: core),
                                       finish: { [weak self] in self?.guideWindow?.close() })
-            guideWindow = makeWindow(view, title: "Set Up Duo Mac", size: NSSize(width: 540, height: 470), resizable: false)
+            guideWindow = makeWindow(view, title: "Set Up MacPocket", size: NSSize(width: 540, height: 470), resizable: false)
             guideWindow?.titlebarAppearsTransparent = true
         }
         present(guideWindow)
@@ -505,10 +505,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let appItem = NSMenuItem()
         let appMenu = NSMenu()
-        appMenu.addItem(withTitle: "About Duo Mac", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        appMenu.addItem(withTitle: "About MacPocket", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
         appMenu.addItem(.separator())
-        appMenu.addItem(withTitle: "Hide Duo Mac", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
-        appMenu.addItem(withTitle: "Quit Duo Mac", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appMenu.addItem(withTitle: "Hide MacPocket", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        appMenu.addItem(withTitle: "Quit MacPocket", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         appItem.submenu = appMenu
         main.addItem(appItem)
 

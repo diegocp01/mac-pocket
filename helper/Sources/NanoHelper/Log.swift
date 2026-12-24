@@ -14,7 +14,7 @@ enum Log {
     private static let file: FileHandle? = {
         guard ProcessInfo.processInfo.environment["NANO_LAUNCHER_APP"] != nil || CommandLine.arguments.contains("--log-file") else { return nil }
         let fm = FileManager.default
-        let dir = fm.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/Duo Mac")
+        let dir = fm.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/MacPocket")
         try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
         let url = dir.appendingPathComponent("helper.log")
         if let size = (try? fm.attributesOfItem(atPath: url.path))?[.size] as? Int, size > 4_000_000 {

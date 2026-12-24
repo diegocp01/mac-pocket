@@ -1,4 +1,5 @@
-// Duo Mac — wires the screen, keyboard and trackpad to the Mac.
+// MacPocket — wires the edge-to-edge Mac desktop, Space Black keyboard, trackpad, Liquid Glass
+// control, and automatic iPhone microphone forwarding to the Mac.
 import { settings, setSetting, onSetting, freshInstall, DEFAULTS, upgrade, resetSettings } from './settings.js';
 import { Link } from './net.js';
 import { loadDevice, saveDevice, forgetDevice, deviceName, passkeysAvailable, createPasskey, getAssertion } from './auth.js';
@@ -6,6 +7,7 @@ import { Screen, LidTouch } from './screen.js';
 import { Keyboard, MOD } from './keyboard.js';
 import { Trackpad } from './trackpad.js';
 import { Sheet, setAutoSplit } from './sheet.js';
+import { PocketDock } from './pocketdock.js';
 import { sound } from './sound.js';
 import { haptic, tapHaptic, addHapticSwitch } from './haptics.js';
 import { native } from './native.js';
@@ -94,18 +96,30 @@ zoomChip.addEventListener('click', () => screen.resetZoom());
 // All screen: the ⌨︎ and ⚙︎ buttons sit over the Mac's bottom-right corner (a chat's send or
 // microphone button, the Dock). They step aside while the Mac's pointer is near them.
 const toolsEl = $('#tools');
+const pocketDockEl = $('#pocket-dock');
+const micLivePillEl = $('#mic-live-pill');
+// If the native iOS 26/27 app provides real GPU SwiftUI Liquid Glass, yield the web pill to it.
+if (native?.liquidGlass) document.documentElement.classList.add('native-glass');
 // The stats, on the full screen, do the same.
+let pocketShy = false;
 macCursor.onRender = () => {
   const onScreen = app.classList.contains('screen-only') && macCursor.pos;
+  const livePointer = !!macCursor.pos && overlay.className === 'hidden';
   const r = screen.rect, z = screen.zoom, a = screen.area.getBoundingClientRect();
-  const x = onScreen ? a.left + z.x + z.s * (r.x + macCursor.pos[0] * r.w) : 0;
-  const y = onScreen ? a.top + z.y + z.s * (r.y + macCursor.pos[1] * r.h) : 0;
-  const near = (el) => {
+  const x = livePointer ? a.left + z.x + z.s * (r.x + macCursor.pos[0] * r.w) : 0;
+  const y = livePointer ? a.top + z.y + z.s * (r.y + macCursor.pos[1] * r.h) : 0;
+  const near = (el, dist = 110) => {
     const t = el.getBoundingClientRect();
-    return Math.hypot(Math.max(t.left - x, 0, x - t.right), Math.max(t.top - y, 0, y - t.bottom)) < 110;
+    return t.width > 0 && Math.hypot(Math.max(t.left - x, 0, x - t.right), Math.max(t.top - y, 0, y - t.bottom)) < dist;
   };
   toolsEl.classList.toggle('shy', !!onScreen && !toolsEl.hidden && near(toolsEl));
   statsEl.classList.toggle('shy', !!onScreen && !statsEl.hidden && statsEl.parentElement === app && near(statsEl));
+  const nextShy = livePointer && !pocketDockEl.hidden && near(pocketDockEl, 88);
+  if (nextShy !== pocketShy) {
+    pocketShy = nextShy;
+    pocketDock?.setShy(nextShy);
+    syncNativePocket();
+  }
 };
 
 // ───── Input batching ─────
@@ -481,7 +495,7 @@ const sheet = new Sheet($('#sheet'), {
   // Local mode's one-time setup: the profile that makes this iPhone trust the Mac on the local
   // network. iOS installs profiles from Safari only (not from a Home Screen app).
   localSetup: () => {
-    const url = `https://${location.host}${cfg?.files?.profile || '/duo-mac-local.mobileconfig'}`;
+    const url = `https://${location.host}${cfg?.files?.profile || '/macpocket-local.mobileconfig'}`;
     if (navigator.standalone) location.href = `x-safari-${url}`;
     else location.href = url;
   },
@@ -492,7 +506,7 @@ const sheet = new Sheet($('#sheet'), {
     native?.call({ t: 'mac-remove', mac }).then(refreshMacs).catch(() => {});
   },
   macScan: () => native?.call({ t: 'scan-qr' }).then((text) => text && native.call({ t: 'mac-open', mac: text }))
-    .catch((e) => showBanner(/NotAllowed/.test(e?.message || e) ? 'Allow the camera for Duo Mac in the iPhone’s Settings.'
+    .catch((e) => showBanner(/NotAllowed/.test(e?.message || e) ? 'Allow the camera for MacPocket in the iPhone’s Settings.'
       : e?.message || 'Couldn’t add that Mac', 'error', 4000)),
   whisperDownload: (cellular = false) => refreshWhisper({ download: true, cellular }),
   whisperCellular: () => refreshWhisper({ download: true, cellular: true }),
@@ -560,7 +574,124 @@ function openSheet() {
   sheet.update(sheetInfo());
   sheet.open();
   powerKey()?.classList.remove('attn');
+  syncPocketDock();
 }
+
+// Wrap sheet.close so closing Settings brings the Floating Liquid Glass control right back.
+const _closeSheet = sheet.close.bind(sheet);
+sheet.close = () => { _closeSheet(); syncPocketDock(); };
+
+// ───── MacPocket Floating Liquid Glass Control ─────
+let micStarting = false;
+let lastLidHeightPx = 0;
+let lastNativeLevelAt = 0;
+
+function toggleMicFromDock() {
+  if (settings.mic) {
+    setSetting('mic', false);
+    showBanner('Mac microphone restored', 'info', 2400);
+  } else {
+    if (cfg?.mic && !cfg.mic.installed) {
+      showBanner(micMissing(), 'warn', 8000);
+      return;
+    }
+    setSetting('mic', true);
+    showBanner('iPhone mic ready — forwards automatically when a Mac app listens', 'info', 3400);
+  }
+  sheet.update(sheetInfo());
+  syncPocketDock();
+}
+
+function setLayoutFromDock(target) {
+  if (sideways || foldedOpen) {
+    showBanner('Unfold upright to switch between Keyboard and Full Trackpad', 'info', 2600);
+    return;
+  }
+  if (settings.layout !== target) {
+    setSetting('layout', target);
+    sheet.update(sheetInfo());
+  }
+  syncPocketDock();
+}
+
+const pocketDock = new PocketDock(pocketDockEl, micLivePillEl, {
+  onLayout: setLayoutFromDock,
+  onMicToggle: toggleMicFromDock,
+  onSettings: () => (sheet.isOpen ? sheet.close() : openSheet()),
+  onFeedback: () => { sound.click('mod', 'pad'); haptic('select'); },
+});
+
+function pocketDockVisible() {
+  const shotHidden = !$('#shot') || $('#shot').hidden;
+  const isTyping = document.activeElement === $('#ios-input');
+  return !lidClosed && !sheet.isOpen && overlay.className === 'hidden' && shotHidden && !isRemote() && !isTyping;
+}
+
+function syncNativePocket(levelOnly = false) {
+  if (!native?.liquidGlass) return;
+  const now = performance.now();
+  if (levelOnly && now - lastNativeLevelAt < 60) return;
+  lastNativeLevelAt = now;
+  const v = view();
+  const micRunning = !!micRef?.running;
+  const micLevel = micRef?.level || 0;
+  native.call({
+    t: 'pocket-ui',
+    visible: pocketDockVisible() && settings.pocketDock !== false,
+    layout: v.layout,
+    micEnabled: !!settings.mic,
+    micLive: micRunning,
+    micStarting: !!micStarting,
+    micInstalled: cfg?.mic ? !!cfg.mic.installed : true,
+    micLevel,
+    lidY: lastLidHeightPx,
+    screenOnly: v.layout === 'screen',
+    sideways: sideways || foldedOpen,
+    shy: pocketShy,
+    topInset: safeArea().top,
+  }).catch(() => {});
+}
+
+let micRef = null;
+function syncPocketDock() {
+  const v = view();
+  const visible = pocketDockVisible();
+  pocketDock.update({
+    visible,
+    layout: v.layout,
+    screenOnly: v.layout === 'screen',
+    sideways: sideways || foldedOpen,
+    micEnabled: !!settings.mic,
+    micLive: !!micRef?.running,
+    micStarting,
+    micInstalled: cfg?.mic ? !!cfg.mic.installed : true,
+  });
+  // In Trackpad mode, hide duplicate Settings (and Dictate when side buttons are shown) in #tools
+  // so the Floating Liquid Glass control stays clean and uncrowded.
+  const inPad = v.layout === 'trackpad' && settings.pocketDock !== false;
+  const toolSetBtn = $('#tool-set');
+  if (toolSetBtn) toolSetBtn.hidden = inPad;
+  const toolMicBtn = $('#tool-mic');
+  if (toolMicBtn && v.layout === 'trackpad') {
+    const on = new Set(String(settings.toolButtons).split(','));
+    toolMicBtn.hidden = !on.has('dictate') || (settings.pocketDock !== false && settings.padButtons !== false);
+  }
+  syncNativePocket();
+}
+
+window.macPocketCommand = (cmd) => {
+  if (!cmd || typeof cmd !== 'object') return;
+  if (cmd.act === 'layout' && (cmd.value === 'laptop' || cmd.value === 'trackpad')) {
+    sound.click('mod', 'pad');
+    setLayoutFromDock(cmd.value);
+  } else if (cmd.act === 'mic') {
+    sound.click('mod', 'pad');
+    toggleMicFromDock();
+  } else if (cmd.act === 'settings') {
+    sound.click('mod', 'pad');
+    sheet.isOpen ? sheet.close() : openSheet();
+  }
+};
 
 const powerKey = () => document.querySelector('#keyboard .key.power');
 if (!settings.sheetSeen) powerKey()?.classList.add('attn');
@@ -568,7 +699,7 @@ if (!settings.sheetSeen) powerKey()?.classList.add('attn');
 /** Once per launch, a moment after the Mac appears: light up the ⚙︎ key and label it, then fade away. */
 let tipShown = false;
 function settingsTip(tries = 0) {
-  if (tipShown || sheet.isOpen) return;
+  if (tipShown || sheet.isOpen || settings.pocketDock !== false) return;
   const key = powerKey();
   const ready = app.classList.contains('live') && overlay.className === 'hidden' && key?.offsetParent;
   if (!ready) { if (tries < 5) setTimeout(() => settingsTip(tries + 1), 1000); return; }
@@ -676,7 +807,9 @@ function layout() {
   const bareTop = !!native && safeArea().top < 20;
   app.classList.toggle('full-top', bareTop || (tallTop && settings.topEdge === 'full'));
   // Remote: no screen once connected; until then the whole page is the start / sign-in screen.
-  app.style.setProperty('--lid-h', `${remote ? (overlay.className === 'hidden' ? 0 : H) : screenOnly ? H : Math.round(H * split())}px`);
+  const lidPx = remote ? (overlay.className === 'hidden' ? 0 : H) : screenOnly ? H : Math.round(H * split());
+  lastLidHeightPx = lidPx;
+  app.style.setProperty('--lid-h', `${lidPx}px`);
   // Stats live on the trackpad, out of the way; with no trackpad, on the screen.
   // (Full screen: in the same box as the buttons, so they share the bottom line.)
   const statsHome = screenOnly ? app : $('#trackpad');
@@ -686,6 +819,7 @@ function layout() {
   if (typing()) fitAboveKeyboard();
   const chin = $('#chin');
   chin.classList.toggle('tiny', chin.clientHeight < 12);
+  syncPocketDock();
   clearTimeout(resizeTimer);
   resizeTimer = setTimeout(sendResizeIfNeeded, 350);
 }
@@ -747,12 +881,14 @@ function closeLid() {
   link.send({ t: 'rel' });
   if (link.open) link.close();
   updateAwake();
+  syncPocketDock();
 }
 function openLid() {
   if (!lidClosed) return;
   lidClosed = false;
   closedEl.hidden = true;
   if (!document.hidden && !fatal) link.reconnectNow();
+  syncPocketDock();
 }
 
 function layoutDeck() {
@@ -893,10 +1029,12 @@ onSetting((k, v) => {
       // Nothing on the Mac to hear it yet: say where to get it instead of turning on for nothing.
       setSetting('mic', false);
       sheet.update(sheetInfo());
+      syncPocketDock();
       showBanner(micMissing(), 'warn', 8000);
       return;
     }
     v ? micOn() : micOff();
+    syncPocketDock();
   }
   if (k === 'quality') link.send({ t: 'quality', q: v });
   if (k === 'video') link.send({ t: 'codec', c: codec() });
@@ -910,7 +1048,7 @@ onSetting((k, v) => {
   if (k === 'stats') statsEl.hidden = !v;
   if (k === 'fnStandard') keyboard.renderFnRow();
   if (k === 'toolButtons') { renderToolKeys(); layout(); }
-  if (k === 'padButtons') layout();
+  if (k === 'padButtons' || k === 'pocketDock' || k === 'dockAlign' || k === 'dockCollapsed') { layout(); syncPocketDock(); }
   if ((k === 'macDisplay' || k === 'nanoSize') && !isRemote()) {
     screen.resetZoom();
     layout(); // the bezel changes with the mode, so measure again before telling the Mac
@@ -941,6 +1079,7 @@ function setOverlay(state, msg = '', sub = '', retry = '') {
   authActs.replaceChildren();
   if (document.activeElement === authField) authField.blur();
   if (isRemote()) layout();
+  syncPocketDock();
 }
 
 /** The pairing / unlock screens: a message, maybe a code to compare, a field, buttons. */
@@ -1181,7 +1320,7 @@ function showPairing(note = '') {
   }
   if (isIOS && !navigator.standalone && !browserOK) {
     const useHere = () => { browserOK = true; showPairing(); };
-    showAuth('Add it to your Home Screen', note || 'Then open Duo Mac from your Home Screen to pair it — it runs full screen there.', {
+    showAuth('Add it to your Home Screen', note || 'Then open MacPocket from your Home Screen to pair it — it runs full screen there.', {
       buttons: [{ label: 'Show me how', primary: true, onClick: () => showInstall({ useHere }) }, { label: `Pair in ${browserName} instead`, onClick: useHere }],
     });
     showInstall({ useHere });
@@ -1204,10 +1343,10 @@ function scanPairCode() {
       code = u.searchParams.get('pair') || '';
     } catch { code = text; }
     code = code.replace(/[^0-9a-z]/gi, '').toUpperCase();
-    if (code.length !== 8) return showPairing('That isn’t a Duo Mac pairing code. Scan the one in Add iPhone… on your Mac.');
+    if (code.length !== 8) return showPairing('That isn’t a MacPocket pairing code. Scan the one in Add iPhone… on your Mac.');
     pairCode = code;
     requestPair();
-  }).catch(() => showPairing('Allow the camera for Duo Mac in Settings, or type the code.'));
+  }).catch(() => showPairing('Allow the camera for MacPocket in Settings, or type the code.'));
 }
 
 function requestPair() {
@@ -1242,13 +1381,13 @@ function setUpUnlock() {
     link.send({ t: 'passkey-begin' });
     showAuth('Allowed', 'One moment…');
   } else {
-    askPin('required', 'Choose a 6-digit PIN. You’ll enter it each time you open Duo Mac.');
+    askPin('required', 'Choose a 6-digit PIN. You’ll enter it each time you open MacPocket.');
   }
 }
 
 function showFaceIDSetup(note = '') {
   if (!passkeyOpts) return askPin('required', 'A passkey can’t be used here. Choose a 6-digit PIN instead.');
-  showAuth('Unlock with a passkey', note || `Each time you open Duo Mac, your passkey unlocks ${macName()}.`, {
+  showAuth('Unlock with a passkey', note || `Each time you open MacPocket, your passkey unlocks ${macName()}.`, {
     buttons: [
       { label: 'Set Up Passkey', primary: true, onClick: () => {
         const p = createPasskey(passkeyOpts); // straight from the tap, or Safari won't show passkey
@@ -1270,7 +1409,7 @@ let pinFirst = '';
 function askPin(mode, note = '') {
   pinFirst = '';
   const title = mode === 'backup' ? 'Choose a backup PIN' : mode === 'change' ? 'Choose a new PIN' : 'Choose a PIN';
-  const sub = note || (mode === 'backup' ? 'For when the passkey isn’t available. 6 digits.' : '6 digits. You’ll need it to unlock Duo Mac.');
+  const sub = note || (mode === 'backup' ? 'For when the passkey isn’t available. 6 digits.' : '6 digits. You’ll need it to unlock MacPocket.');
   const buttons = mode === 'backup' ? [{ label: 'Skip', onClick: finishPairing }]
     : mode === 'change' ? [{ label: 'Cancel', onClick: () => { setOverlay('hidden'); reveal(); } }] : [];
   showAuth(title, sub, { field: pinField('Next', (v) => pinEntered(v, mode)), buttons });
@@ -1391,7 +1530,7 @@ function authFailed(m) {
 }
 
 function connectionsOff() {
-  showAuth('Connections are off', `Turn on “Allow iPhone connections” in Duo Mac on ${macName()}.`, {
+  showAuth('Connections are off', `Turn on “Allow iPhone connections” in MacPocket on ${macName()}.`, {
     buttons: [{ label: 'Try again', primary: true, onClick: () => { showAuth('Connecting…'); link.reconnectNow(); } }],
   });
 }
@@ -1542,9 +1681,9 @@ link = new Link({
         stuckTimer = setTimeout(() => {
           if (link.open || fatal || lidClosed || document.hidden) return;
           hideBanner();
-          setOverlay('error', `Can’t reach ${macName()}`, 'Is it awake, with Duo Mac running? Away from its network, is Tailscale connected?', 'Try again');
+          setOverlay('error', `Can’t reach ${macName()}`, 'Is it awake, with MacPocket running? Away from its network, is Tailscale connected?', 'Try again');
         }, 8000);
-      } else setOverlay('booting', 'Looking for your Mac…', failures > 2 ? 'Is Duo Mac open on the Mac, and is Tailscale connected on this iPhone?' : '');
+      } else setOverlay('booting', 'Looking for your Mac…', failures > 2 ? 'Is MacPocket open on the Mac, and is Tailscale connected on this iPhone?' : '');
     }
   },
   /** Moving a Tailscale session to the local route signs in with the reconnect ticket. */
@@ -1583,7 +1722,7 @@ link = new Link({
       case 'pair-wait':
         pairWaiting = true;
         updateAwake();
-        showAuth('Check your Mac', `Click Allow in the Duo Mac window on ${macName()}. It shows the same code:`, { match: m.match });
+        showAuth('Check your Mac', `Click Allow in the MacPocket window on ${macName()}. It shows the same code:`, { match: m.match });
         break;
       case 'pair-fail':
         pairWaiting = false;
@@ -1646,7 +1785,7 @@ link = new Link({
         setMacApp(m.app);
         layout();
         sheet.update(sheetInfo());
-        if (m.perms && !m.perms.input) showBanner('Keyboard and trackpad are off: allow Accessibility for Duo Mac on the Mac.', 'error');
+        if (m.perms && !m.perms.input) showBanner('Keyboard and trackpad are off: allow Accessibility for MacPocket on the Mac.', 'error');
         if (powered && remoteLive() && !fatal) reveal(); // Remote mode: no picture to wait for
         else if (powered && !screen.gotFrame && !fatal) setOverlay('booting', `Starting ${macName()}…`);
         if (!powered && !fatal) setOverlay('off', 'Tap to power on', offSub());
@@ -1657,14 +1796,15 @@ link = new Link({
         break;
       case 'perms':
         if (m.input) hideBanner();
-        else showBanner('Keyboard and trackpad are off: allow Accessibility for Duo Mac on the Mac.', 'error');
+        else showBanner('Keyboard and trackpad are off: allow Accessibility for MacPocket on the Mac.', 'error');
         if (cfg) cfg.perms = { screen: m.screen, input: m.input };
         break;
       case 'mic':
         if (cfg) cfg.mic = { installed: m.installed, update: m.update };
         if (m.status) { // just installed on the Mac
           sheet.update(sheetInfo());
-          if (m.installed) showBanner('The Duo Mac Microphone is ready. Turn it on in Settings › Microphone.', 'info', 5000);
+          syncPocketDock();
+          if (m.installed) showBanner('The MacPocket Microphone is ready. Tap the mic button to enable automatic forwarding.', 'info', 5000);
           break;
         }
         remoteLog('info', [`mic: the Mac says on=${m.on} installed=${m.installed}`]);
@@ -1673,15 +1813,19 @@ link = new Link({
           mic.stop();
           setSetting('mic', false);
           sheet.update(sheetInfo());
+          syncPocketDock();
           showBanner(m.installed ? 'The Mac couldn’t use the iPhone microphone.' : micMissing(), 'warn', 8000);
+        } else {
+          syncPocketDock();
         }
         break;
       case 'mic-listen':
-        // A Mac app started (or stopped) listening to the Duo Mac Microphone.
+        // A Mac app started (or stopped) listening to the MacPocket Microphone.
         micWanted = !!m.on && settings.mic;
         clearTimeout(micIdle);
         if (micWanted) record();
         else micIdle = setTimeout(() => { if (!micWanted) mic.stop(); }, 3000); // dictation often stops and restarts
+        syncPocketDock();
         break;
       case 'notice':
         if (m.level === 'error' && (m.code === 'screen-permission' || m.code === 'capture' || m.code === 'lid-closed')) {
@@ -1772,23 +1916,36 @@ screen.onNeedKey = () => {
 const speaker = new Speaker();
 
 // ───── The iPhone's microphone, for the Mac ─────
-const mic = new Mic((buf) => link.sendBinary(buf));
+const mic = new Mic((buf) => link.sendBinary(buf), {
+  onState({ running, starting }) {
+    micStarting = !!starting;
+    syncPocketDock();
+    if (sheet.isOpen) sheet.update(sheetInfo());
+  },
+  onLevel(lvl) {
+    pocketDock.setLevel(lvl);
+    syncNativePocket(true);
+  },
+});
+micRef = mic;
 let micDenied = false;
 let micWanted = false; // a Mac app is listening
 let micIdle = 0;
 const micMissing = () => cfg?.mic?.update
-  ? 'Update the Duo Mac Microphone on your Mac first: menu bar › Settings… › General › Update….'
-  : 'Add the Duo Mac Microphone on your Mac first: menu bar › Settings… › General › Install….';
-/** The setting turned on (a tap): the Mac makes the Duo Mac Microphone its input; the iPhone records
- *  once an app listens to it. */
+  ? 'Update the MacPocket Microphone on your Mac first: menu bar › Settings… › General › Update….'
+  : 'Install the MacPocket Microphone on your Mac first: menu bar › Settings… › General › Install….';
+/** The setting turned on (a tap): the Mac makes the MacPocket Microphone its input; the iPhone records
+ *  automatically once a Mac app listens to it. */
 function micOn() {
   mic.unlock();
   link.send({ t: 'mic', on: true });
+  syncPocketDock();
 }
 function micOff() {
   micWanted = false;
   mic.stop();
   link.send({ t: 'mic', on: false });
+  syncPocketDock();
 }
 async function record() {
   if (document.hidden || mic.running) return;
@@ -1856,6 +2013,7 @@ function openIOSKeyboard() {
   kbLogged = false;
   kbShape = { w: innerWidth, h: innerHeight };
   fitAboveKeyboard(kbCover[shapeKey()]); // as tall as last time: the screen shrinks while it slides in
+  syncPocketDock();
   clearTimeout(kbTimer);
   kbTimer = setTimeout(fitAboveKeyboard, 1100); // settled (or no keyboard came: a hardware one)
 }
@@ -1870,6 +2028,7 @@ iosInput.addEventListener('blur', () => {
   clearTimeout(kbTimer);
   screen.setFit(null);
   placeIOSBar();
+  syncPocketDock();
   clearTimeout(resizeTimer);
   resizeTimer = setTimeout(sendResizeIfNeeded, 350); // the phone may have turned meanwhile
 });
@@ -2050,7 +2209,17 @@ setInterval(() => {
 }, 1000);
 
 // Debug handle (Safari Web Inspector / tests).
-window.__nano = { screen, keyboard, trackpad, sheet, macCursor, get link() { return link; }, settings };
+window.__nano = { screen, keyboard, trackpad, sheet, macCursor, pocketDock, get link() { return link; }, settings };
+window.__macPocket = {
+  pocketDock,
+  syncPocketDock,
+  setLayout: setLayoutFromDock,
+  toggleMic: toggleMicFromDock,
+  previewMic({ enabled = true, live = true, level = 0.72 } = {}) {
+    pocketDock.update({ visible: true, micEnabled: enabled, micLive: live, micStarting: false, micInstalled: true });
+    if (live) pocketDock.setLevel(level);
+  },
+};
 
 // ───── Screenshot (the full-screen button): drag over a part of the Mac's screen, or tap for all ─────
 // The Mac captures it at full resolution and puts it on its clipboard (Screenshot.swift), and the
@@ -2062,8 +2231,9 @@ function startShot() {
   shotFrom = null;
   shotBox.hidden = true;
   shotEl.hidden = false;
+  syncPocketDock();
 }
-function endShot() { shotEl.hidden = true; shotFrom = null; }
+function endShot() { shotEl.hidden = true; shotFrom = null; syncPocketDock(); }
 shotEl.querySelector('.shot-cancel').addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); endShot(); });
 shotEl.addEventListener('pointerdown', (e) => {
   e.preventDefault();
@@ -2176,7 +2346,7 @@ function warnExpiry() {
     if (!i?.expires || left > 2 * 86400e3) return;
     expiryWarned = true;
     const when = left < 86400e3 ? 'within a day' : 'in 2 days';
-    showBanner(`This copy of the Duo Mac app stops opening ${when}. Keep the iPhone on the Mac’s Wi-Fi (or plug it in) so the Mac can renew it.`, 'error', 12000);
+    showBanner(`This copy of the MacPocket app stops opening ${when}. Keep the iPhone on the Mac’s Wi-Fi (or plug it in) so the Mac can renew it.`, 'error', 12000);
   }).catch(() => {});
 }
 

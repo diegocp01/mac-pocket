@@ -40,7 +40,7 @@ final class ConfigStore {
             self.dir = URL(fileURLWithPath: dir)
         } else {
             self.dir = FileManager.default.homeDirectoryForCurrentUser
-                .appendingPathComponent("Library/Application Support/Duo Mac")
+                .appendingPathComponent("Library/Application Support/MacPocket")
         }
     }
 

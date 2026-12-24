@@ -11,7 +11,7 @@ enum Watchdog {
     /// Small files next to the settings: a "quit on purpose" mark per process, and when the last
     /// restarts were.
     private static var dir: URL {
-        FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/Duo Mac/watchdog")
+        FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/MacPocket/watchdog")
     }
     private static var marker: URL { dir.appendingPathComponent("clean-exit-\(getpid())") }
     /// The helper's end of the pipe, once started. Never closed: it closes as the process ends.
@@ -24,18 +24,18 @@ enum Watchdog {
         while kill -0 "$1" 2>/dev/null; do sleep 1; done
         marker="$4/clean-exit-$1"
         if [ -e "$marker" ]; then rm -f "$marker"; exit 0; fi
-        log="$HOME/Library/Logs/Duo Mac/helper.log"
+        log="$HOME/Library/Logs/MacPocket/helper.log"
         now=$(date +%s)
         recent=$(awk -v now="$now" 'now - $1 < 600' "$4/restarts" 2>/dev/null)
         if [ "$(printf '%s' "$recent" | grep -c .)" -ge 3 ]; then
-          echo "$(date '+%Y-%m-%d %H:%M:%S.000') ! Duo Mac stopped unexpectedly again: not opening it again (3 times in 10 minutes)" >> "$log"
+          echo "$(date '+%Y-%m-%d %H:%M:%S.000') ! MacPocket stopped unexpectedly again: not opening it again (3 times in 10 minutes)" >> "$log"
           exit 0
         fi
         { [ -n "$recent" ] && printf '%s\n' "$recent"; echo "$now"; } > "$4/restarts"
-        echo "$(date '+%Y-%m-%d %H:%M:%S.000') ! Duo Mac stopped unexpectedly: opening it again" >> "$log"
+        echo "$(date '+%Y-%m-%d %H:%M:%S.000') ! MacPocket stopped unexpectedly: opening it again" >> "$log"
         i=0; while kill -0 "$2" 2>/dev/null && [ $i -lt 20 ]; do sleep 0.5; i=$((i+1)); done
         sleep 3
-        pgrep -qx -U "$(id -u)" DuoMac || /usr/bin/open -g -a "$3"
+        pgrep -qx -U "$(id -u)" MacPocket || /usr/bin/open -g -a "$3"
         """#
 
     /// Only when started by Duo Mac.app (`NANO_LAUNCHER_APP`), never for test runs. main thread
@@ -59,7 +59,7 @@ enum Watchdog {
         let reading = FileHandle(fileDescriptor: fds[0], closeOnDealloc: true)
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/bin/sh")
-        p.arguments = ["-c", script, "duo-mac-watchdog", "\(getpid())", "\(getppid())", app, dir.path]
+        p.arguments = ["-c", script, "macpocket-watchdog", "\(getpid())", "\(getppid())", app, dir.path]
         p.standardInput = reading
         p.standardOutput = FileHandle.nullDevice
         p.standardError = FileHandle.nullDevice

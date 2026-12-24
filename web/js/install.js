@@ -45,7 +45,7 @@ const SCENES = {
   safariMenu: () => `<div class="sc dimmed">${page}
     <div class="menu"><p>Ask Siri</p><p>Translate…</p><hr><p class="hl">${ICON.share}Share</p><p>Add to Bookmarks</p><p>Find on Page</p></div></div>`,
   shareSheet: () => `<div class="sc dimmed">${page}
-    <div class="sheet"><div class="sh-head"><img src="icon-180.png" alt=""><div><b>Duo Mac</b><small>…ts.net</small></div></div>
+    <div class="sheet"><div class="sh-head"><img src="icon-180.png" alt=""><div><b>MacPocket</b><small>…ts.net</small></div></div>
     <div class="sh-row ppl"><i></i><i></i><i></i><i></i></div>
     <div class="sh-row apps"><i style="background:#0a84ff"></i><i style="background:#30d158"></i><i style="background:#3a8dff"></i><i style="background:#ffd60a"></i></div>
     ${acts(`<span><i class="hl">${ICON.more}</i>View More</span>`)}</div></div>`,
@@ -55,9 +55,9 @@ const SCENES = {
     <div class="list"><p class="hl">${ICON.plus}Add to Home Screen</p></div></div></div>`,
   addDialog: () => `<div class="sc dimmed">${page}
     <div class="sheet tall dlg"><div class="dlg-top"><span class="circ">${ICON.close}</span><b>Add to Home Screen</b><span class="add hl">Add</span></div>
-    <div class="dlg-row"><img src="icon-180.png" alt=""><div>Duo Mac<small>https://…ts.net</small></div></div>
+    <div class="dlg-row"><img src="icon-180.png" alt=""><div>MacPocket<small>https://…ts.net</small></div></div>
     <div class="dlg-row"><span>Open as Web App</span><i class="sw"></i></div><div class="kb"></div></div></div>`,
-  home: () => `<div class="sc home"><div class="grid">${'<i></i>'.repeat(9)}<span class="app"><span class="hl"><img src="icon-180.png" alt=""></span><small>Duo Mac</small></span>${'<i></i>'.repeat(6)}</div><div class="dock"><i></i><i></i><i></i><i></i></div></div>`,
+  home: () => `<div class="sc home"><div class="grid">${'<i></i>'.repeat(9)}<span class="app"><span class="hl"><img src="icon-180.png" alt=""></span><small>MacPocket</small></span>${'<i></i>'.repeat(6)}</div><div class="dock"><i></i><i></i><i></i><i></i></div></div>`,
 };
 
 const glyph = (name) => `<span class="gl">${ICON[name]}</span>`;
@@ -68,14 +68,14 @@ const STEPS = {
     ['shareSheet', 'Tap <b>View More</b>'],
     ['shareList', 'Tap <b>Add to Home Screen</b>'],
     ['addDialog', 'Tap <b>Add</b>'],
-    ['home', 'Open <b>Duo Mac</b> from your Home Screen'],
+    ['home', 'Open <b>MacPocket</b> from your Home Screen'],
   ],
   chrome: [
     ['chromeBar', `Tap ${glyph('share')} in the address bar`],
     ['shareSheet', 'Tap <b>View More</b>'],
     ['shareList', 'Tap <b>Add to Home Screen</b>'],
     ['addDialog', 'Tap <b>Add</b>'],
-    ['home', 'Open <b>Duo Mac</b> from your Home Screen'],
+    ['home', 'Open <b>MacPocket</b> from your Home Screen'],
   ],
 };
 
@@ -99,7 +99,7 @@ export function showInstall({ useHere }) {
   if (hasGuide) {
     const steps = STEPS[browser];
     el.innerHTML = `<div class="ig-wrap">
-      <div class="ig-head"><b>Add Duo Mac to your Home Screen</b><span>It runs full screen there. You opened this in ${browserName}:</span></div>
+      <div class="ig-head"><b>Add MacPocket to your Home Screen</b><span>It runs full screen there. You opened this in ${browserName}:</span></div>
       <div class="ig">
         <div class="ig-phone">${steps.map(([s], i) => `<div class="ig-scene" data-i="${i}">${SCENES[s]()}</div>`).join('')}</div>
         <ol class="ig-steps">${steps.map(([, t], i) => `<li><button type="button" data-i="${i}"><b>${i + 1}</b><span>${t}</span></button></li>`).join('')}</ol>
@@ -108,7 +108,7 @@ export function showInstall({ useHere }) {
     </div>`;
   } else {
     el.innerHTML = `<div class="ig-wrap">
-      <div class="ig-head"><b>Open this in Safari</b><span>Then add Duo Mac to your Home Screen from there. It runs full screen.</span></div>
+      <div class="ig-head"><b>Open this in Safari</b><span>Then add MacPocket to your Home Screen from there. It runs full screen.</span></div>
       <div class="ig-acts"><button type="button" class="act primary safari">Open in Safari</button></div>
       ${anyway('Use it here anyway')}
     </div>`;

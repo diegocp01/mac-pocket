@@ -44,7 +44,7 @@ final class QRScanner: UIViewController, AVCaptureMetadataOutputObjectsDelegate 
         view.layer.addSublayer(preview)
 
         let label = UILabel()
-        label.text = "Point at the QR code in Duo Mac on your Mac"
+        label.text = "Point at the QR code in MacPocket on your Mac"
         label.textColor = .white
         label.font = .preferredFont(forTextStyle: .headline) // follows Settings › Display › Text Size
         label.adjustsFontForContentSizeCategory = true

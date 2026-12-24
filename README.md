@@ -1,25 +1,21 @@
-<p align="center"><img src="design/icon.png" width="96" alt="Duo Mac icon"></p>
+<p align="center"><img src="design/icon.png" width="96" alt="MacPocket icon"></p>
 
-<h1 align="center">Duo Mac</h1>
+<h1 align="center">MacPocket</h1>
 
-<p align="center"><b>Your Mac, on your iPhone Duo.</b><br>
-Free and open source. Fold your iPhone like a laptop: your Mac's screen on top, a keyboard and trackpad below.</p>
+<p align="center"><b>Your Mac, in your pocket — built for iPhone Duo.</b><br>
+Built on top of <a href="https://github.com/Fume-Finance/duo-mac">Fume-Finance/duo-mac</a> by Riccardo Conti (MIT License). Edge-to-edge macOS desktop on the upper screen, Space Black MacBook keyboard &amp; mini trackpad below, Floating Liquid Glass control, and automatic iPhone microphone forwarding with a live recording indicator.</p>
 
-<p align="center">
-  <a href="https://duo-mac.vercel.app">Website</a> ·
-  <a href="#install">Install</a> ·
-  <a href="LICENSE">MIT License</a>
-</p>
+## What's Customized in MacPocket
 
-<p align="center"><img src="docs/images/hero.png" width="760" alt="A MacBook and an iPhone Duo side by side, showing the same screen: the Duo folded like a laptop, its keyboard and trackpad controlling the Mac"></p>
+- **Upper half — Edge-to-edge macOS desktop:** Adaptive virtual display (`CGVirtualDisplay`) sized to match the iPhone Duo's upper screen, running edge-to-edge with zero wasted bezel.
+- **Lower half — Space Black MacBook keyboard &amp; trackpad:** Space Black MacBook Pro finish with haptic feedback, mini trackpad below the keyboard, and instant switch to Full-Size Trackpad mode.
+- **Floating Liquid Glass control:** Instant one-tap switching between **Keyboard** (`Keys`), **Full Trackpad** (`Pad`), **Microphone** (`Mic`), and **Settings** (`⚙︎`), with horizontal drag-to-snap along the fold seam, collapse-to-orb mode, and auto-shy behavior near the Mac pointer. Uses native SwiftUI Liquid Glass (`GlassEffectContainer` + `.glassEffect`) in the iOS 26/27 app and refractive optical Liquid Glass in the Home Screen web app.
+- **Automatic iPhone microphone forwarding &amp; visible recording indicator:** Virtual Core Audio loopback driver (`MacPocketMicrophone.driver`) activates your iPhone microphone only when a Mac app starts listening, displays a live crimson Liquid Glass **`Mac Mic Live`** indicator pill with real-time audio level bars, and automatically restores your Mac's previous microphone on disconnect or quit.
+- **Connectivity:** Direct local TLS over same Wi-Fi/hotspot and private end-to-end encrypted Tailscale over cellular/5G.
 
-**Give this to your agent** (Claude Code, Codex, Cursor…) and it installs Duo Mac for you:
+---
 
-```
-set up Duo Mac on this Mac: https://duo-mac.vercel.app/llms.txt
-```
-
-## What it does
+## Original Duo Mac Overview &amp; Setup
 
 - **Mirrors and controls your actual Mac.** Your apps, files and windows, live. Not a copy, not a cloud computer. Every key, click and swipe goes straight to the Mac. The Mac even gets an extra display shaped exactly like the Duo's top half, so it fills the screen edge to edge.
 - **Feels like a MacBook.** A full keyboard with the function row and ⌘ shortcuts, labelled with your Mac's own layout, and a trackpad with click, right-click, scroll, drag, pinch and Mission Control. Key sounds and haptics included.
@@ -45,15 +41,15 @@ You need:
 ### 1. Build it
 
 ```bash
-git clone https://github.com/Fume-Finance/duo-mac.git
-cd duo-mac && ./build.sh
+git clone https://github.com/diegocp01/mac-pocket.git
+cd mac-pocket && ./build.sh
 ```
 
-This builds the helper (a minute or two) and puts **Duo Mac** in your Applications folder.
+This builds the helper (a minute or two) and puts **MacPocket** in your Applications folder.
 
 ### 2. Follow the setup guide
 
-Open **Duo Mac** from Applications or Spotlight. A visual guide walks through each step and ticks it off by itself: Tailscale, HTTPS, Screen Recording, Accessibility and pairing. For Screen Recording, switch on Duo Mac in System Settings, then click **Relaunch**.
+Open **MacPocket** from Applications or Spotlight. A visual guide walks through each step and ticks it off by itself: Tailscale, HTTPS, Screen Recording, Accessibility and pairing. For Screen Recording, switch on MacPocket in System Settings, then click **Relaunch**.
 
 <p align="center"><img src="docs/images/mac-setup-guide.png" width="560" alt="The Duo Mac setup guide on the Screen Recording step"></p>
 
@@ -194,6 +190,8 @@ Then open the printed URL and pair with a PIN. `"build/Duo Mac" --selftest-auth`
 
 Ideas for later: H.264 video through WebCodecs (sharper, much less data on mobile networks), and using the fold angle once Apple exposes it to web apps.
 
-## License
+## Credits & License
 
-[MIT](LICENSE). Duo Mac is not affiliated with Apple. Mac and iPhone are trademarks of Apple Inc.
+MacPocket is built on top of [**Duo Mac**](https://github.com/Fume-Finance/duo-mac) by **Riccardo Conti**, whose core Mac companion, adaptive `CGVirtualDisplay` engine, Tailscale/local TLS networking, hardware video/audio streaming, and virtual Core Audio microphone driver power this project.
+
+Licensed under the [MIT License](LICENSE) (original copyright notice preserved in [LICENSE](LICENSE)). MacPocket is not affiliated with Apple. Mac and iPhone are trademarks of Apple Inc.

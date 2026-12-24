@@ -128,7 +128,7 @@ final class NanoCore {
             // These only for the phone in use: the link (with its key) comes in the config, after unlocking.
             guard query["k"] == self.fileKey else { return nil }
             if path == "/mac-picture.png" { return MacInfo.picture.map { ($0, "image/png") } }
-            guard path == "/duo-mac-local.mobileconfig", let p = self.sameNetwork.profile() else { return nil }
+            guard path == "/macpocket-local.mobileconfig" || path == "/duo-mac-local.mobileconfig", let p = self.sameNetwork.profile() else { return nil }
             return (p, "application/x-apple-aspen-config")
         }
         sameNetwork.start()
@@ -167,6 +167,8 @@ final class NanoCore {
         }
         _ = done.wait(timeout: .now() + 0.5)
         source.stop()
+        microphone.stop()
+        speakers.mute(false)
         setAwake(false)
         if lockScreenID != 0 { IOPMAssertionRelease(lockScreenID) }
         nano.destroy()
@@ -281,12 +283,12 @@ final class NanoCore {
 
     func printBanner() {
         guard let u = pairingURL() else {
-            print("\n  Duo Mac is waiting for Tailscale (sign in and turn on HTTPS), then shows a QR code.\n")
+            print("\n  MacPocket is waiting for Tailscale (sign in and turn on HTTPS), then shows a QR code.\n")
             return
         }
         print("")
         print(QR.terminal(QR.modules(u)))
-        print("  Duo Mac is ready. Scan the code with your iPhone's Camera, or open:")
+        print("  MacPocket is ready. Scan the code with your iPhone's Camera, or open:")
         print("    \(u)")
         print("  Pairing code: \(ConfigStore.formatted(config.pairCode))")
         if options.testPattern { print("  (test pattern — nothing on this Mac is shown or controlled)") }
@@ -431,7 +433,7 @@ final class NanoCore {
         if want && !reachHeld {
             reachHeld = IOPMAssertionCreateWithName(kIOPMAssertionTypePreventUserIdleSystemSleep as CFString,
                                                     IOPMAssertionLevel(kIOPMAssertionLevelOn),
-                                                    "Duo Mac: reachable from your iPhone" as CFString,
+                                                    "MacPocket: reachable from your iPhone" as CFString,
                                                     &reachID) == kIOReturnSuccess
         } else if !want && reachHeld {
             IOPMAssertionRelease(reachID)
@@ -540,7 +542,7 @@ final class NanoCore {
                 self.model.connected = true
                 self.model.clientName = "\(s.clientName) · \(s.peer.description)"
                 if !recent && !self.options.headless {
-                    HUD.show(title: "\(who) is controlling this Mac", detail: "Connected \(from). End it from the Duo Mac window or menu.")
+                    HUD.show(title: "\(who) is controlling this Mac", detail: "Connected \(from). End it from the MacPocket window or menu.")
                     NSSound(named: "Glass")?.play()
                 }
             }
@@ -597,7 +599,7 @@ final class NanoCore {
             // Lid closed: the built-in screen stays off, but declared activity keeps the Mac (and the
             // Duo display about to show its lock screen) awake, as if someone touched the trackpad.
             var id: IOPMAssertionID = 0
-            IOPMAssertionDeclareUserActivity("Duo Mac: iPhone connected" as CFString, kIOPMUserActiveLocal, &id)
+            IOPMAssertionDeclareUserActivity("MacPocket: iPhone connected" as CFString, kIOPMUserActiveLocal, &id)
             NanoCore.nudgePointer()
             IOPMAssertionRelease(id)
         }
@@ -722,7 +724,7 @@ final class NanoCore {
         let (screenOK, inputOK) = permissions()
         if !inputOK {
             s.send(["t": "notice", "level": "warn", "code": "input-permission",
-                    "msg": "Keyboard and trackpad are off. On the Mac: System Settings › Privacy & Security › Accessibility › turn on Duo Mac."])
+                    "msg": "Keyboard and trackpad are off. On the Mac: System Settings › Privacy & Security › Accessibility › turn on MacPocket."])
         }
         // Remote mode: nothing to capture. (A capture error from the stream just stopped is ignored:
         // captureFailed goes by captureStartedAt.)
@@ -734,7 +736,7 @@ final class NanoCore {
         }
         if !screenOK {
             s.send(["t": "notice", "level": "error", "code": "screen-permission",
-                    "msg": "Screen Recording isn't allowed yet. On the Mac: System Settings › Privacy & Security › Screen & System Audio Recording › turn on Duo Mac, then relaunch it."])
+                    "msg": "Screen Recording isn't allowed yet. On the Mac: System Settings › Privacy & Security › Screen & System Audio Recording › turn on MacPocket, then relaunch it."])
             DispatchQueue.main.async {
                 if !self.askedForScreen {
                     self.askedForScreen = true
@@ -856,7 +858,7 @@ final class NanoCore {
     private func keepLockScreenOn(wake: Bool = false) {
         if model.connected && NanoCore.screenIsLocked() {
             if lockScreenID == 0 || wake || CGDisplayIsAsleep(CGMainDisplayID()) != 0 {
-                IOPMAssertionDeclareUserActivity("Duo Mac: iPhone at the lock screen" as CFString, kIOPMUserActiveLocal, &lockScreenID)
+                IOPMAssertionDeclareUserActivity("MacPocket: iPhone at the lock screen" as CFString, kIOPMUserActiveLocal, &lockScreenID)
                 if wake || CGDisplayIsAsleep(CGMainDisplayID()) != 0 { NanoCore.nudgePointer() }
             }
         } else if lockScreenID != 0 {
@@ -1054,7 +1056,7 @@ final class NanoCore {
         Log.warn("Screen capture failed: \(ns.domain) \(ns.code) \(ns.localizedDescription)")
         let msg: String
         if ns.domain == "com.apple.ScreenCaptureKit.SCStreamErrorDomain" && ns.code == -3801 {
-            msg = "Screen Recording isn't allowed yet. On the Mac: System Settings › Privacy & Security › Screen & System Audio Recording › turn on Duo Mac, then relaunch it."
+            msg = "Screen Recording isn't allowed yet. On the Mac: System Settings › Privacy & Security › Screen & System Audio Recording › turn on MacPocket, then relaunch it."
         } else {
             msg = "The Mac couldn't capture its screen: \(ns.localizedDescription)"
         }
@@ -1197,7 +1199,7 @@ final class NanoCore {
             "perms": ["screen": screenOK, "input": inputOK],
             "mic": ["installed": Microphone.isInstalled, "update": Microphone.needsUpdate],
             "local": sameNetwork.info ?? [:],
-            "files": ["picture": "/mac-picture.png?k=\(fileKey)", "profile": "/duo-mac-local.mobileconfig?k=\(fileKey)"],
+            "files": ["picture": "/mac-picture.png?k=\(fileKey)", "profile": "/macpocket-local.mobileconfig?k=\(fileKey)"],
             "route": s.peer.local ? "local" : s.peer.viaTailscale ? "tailscale" : "direct",
             "app": frontApp,
             // What each Desktop size would be at this shape (Settings shows it under each choice).
@@ -1363,7 +1365,7 @@ final class NanoCore {
         if on && !awakeHeld {
             let r = IOPMAssertionCreateWithName(kIOPMAssertionTypePreventUserIdleDisplaySleep as CFString,
                                                 IOPMAssertionLevel(kIOPMAssertionLevelOn),
-                                                "Duo Mac: iPhone connected" as CFString, &awakeID)
+                                                "MacPocket: iPhone connected" as CFString, &awakeID)
             awakeHeld = r == kIOReturnSuccess
         } else if !on && awakeHeld {
             IOPMAssertionRelease(awakeID)
@@ -1385,7 +1387,7 @@ final class NanoCore {
         if closed && lidDisplayID == 0 {
             let r = IOPMAssertionCreateWithName(kIOPMAssertionTypePreventUserIdleDisplaySleep as CFString,
                                                 IOPMAssertionLevel(kIOPMAssertionLevelOn),
-                                                "Duo Mac: lid closed, ready for the iPhone" as CFString, &lidDisplayID)
+                                                "MacPocket: lid closed, ready for the iPhone" as CFString, &lidDisplayID)
             if r == kIOReturnSuccess { Log.info("Lid closed: keeping the display on for the iPhone") } else { lidDisplayID = 0 }
         } else if !closed && lidDisplayID != 0 {
             IOPMAssertionRelease(lidDisplayID)

@@ -137,11 +137,11 @@ extension AppModel {
         guard setUpBefore else { return nil }
         if reachTrouble, let p = tailscaleProblem { return p }
         if !screenOK {
-            return MacProblem(text: "Screen Recording was switched off: turn on Duo Mac in System Settings › Privacy & Security",
+            return MacProblem(text: "Screen Recording was switched off: turn on MacPocket in System Settings › Privacy & Security",
                               fix: .screenRecording)
         }
         if !inputOK {
-            return MacProblem(text: "Keyboard and trackpad are off: turn on Duo Mac in System Settings › Privacy & Security › Accessibility",
+            return MacProblem(text: "Keyboard and trackpad are off: turn on MacPocket in System Settings › Privacy & Security › Accessibility",
                               fix: .accessibility)
         }
         return nil
@@ -313,7 +313,7 @@ struct MenuPanelView: View {
             VStack(spacing: 2) {
                 MenuRow(title: "Add iPhone…", symbol: "plus") { close(); open(.addPhone) }
                 MenuRow(title: "Settings…", symbol: "gearshape") { close(); open(.general) }
-                MenuRow(title: "Quit Duo Mac", symbol: "power") { NSApp.terminate(nil) }
+                MenuRow(title: "Quit MacPocket", symbol: "power") { NSApp.terminate(nil) }
             }
         }
         .padding(14)
@@ -326,7 +326,7 @@ struct MenuPanelView: View {
                 Image(nsImage: icon).resizable().frame(width: 34, height: 34)
             }
             VStack(alignment: .leading, spacing: 1) {
-                Text("Duo Mac").font(.headline)
+                Text("MacPocket").font(.headline)
                 Text(model.statusLine).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer()
@@ -457,7 +457,7 @@ struct GeneralPage: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(model.connected ? model.statusLine : (model.allowConnections ? "Waiting for your iPhone" : "Connections are off"))
                             .font(.headline)
-                        Text(model.connected ? model.rateLine : "Open Duo Mac on your iPhone to connect.")
+                        Text(model.connected ? model.rateLine : "Open MacPocket on your iPhone to connect.")
                             .font(.callout.monospacedDigit())
                             .foregroundStyle(.secondary)
                         if !model.nanoInfo.isEmpty {
@@ -477,7 +477,7 @@ struct GeneralPage: View {
                     Button("Login Items…") { actions.openLoginItems() }
                 } label: {
                     Text("Open at login")
-                    Text("Keep Duo Mac in System Settings › Login Items, so your iPhone can reach this Mac after a restart.")
+                    Text("Keep MacPocket in System Settings › Login Items, so your iPhone can reach this Mac after a restart.")
                 }
                 Toggle(isOn: Binding(get: { model.stayReachable }, set: actions.setStayReachable)) {
                     Text("Stay reachable while I'm away")
@@ -487,14 +487,14 @@ struct GeneralPage: View {
                 if BuiltinTailnet.isInstalled {
                     Toggle(isOn: Binding(get: { model.builtinTailscale }, set: actions.setBuiltinTailscale)) {
                         Text("Built-in Tailscale")
-                        Text("Duo Mac joins your tailnet by itself as \"duo-mac\", so this Mac doesn't need the Tailscale app. Sign in once; iPhones pair again at the new address.")
+                        Text("MacPocket joins your tailnet by itself as \"macpocket\", so this Mac doesn't need the Tailscale app. Sign in once; iPhones pair again at the new address.")
                     }
                     if model.builtinTailscale {
                         let ts = model.tailscale
                         HStack {
                             Text(ts.phase == .ready ? "Ready at \(ts.dnsName ?? "")"
-                                 : ts.phase == .needsLogin ? "Sign in to add Duo Mac to your tailnet."
-                                 : ts.phase == .needsApproval ? "Approve \"duo-mac\" in the Tailscale admin console."
+                                 : ts.phase == .needsLogin ? "Sign in to add MacPocket to your tailnet."
+                                 : ts.phase == .needsApproval ? "Approve \"macpocket\" in the Tailscale admin console."
                                  : ts.phase == .needsHTTPS ? (ts.detail ?? "Turn on HTTPS certificates in the admin console.")
                                  : "Starting…")
                                 .font(.callout).foregroundStyle(.secondary)
@@ -515,8 +515,8 @@ struct GeneralPage: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("iPhone microphone")
                         Text(model.micInstalled
-                             ? (model.micActive ? "In use: Mac apps hear your iPhone." : "Turn it on in the Duo Mac settings on your iPhone.")
-                             : model.micNeedsUpdate ? "This version of Duo Mac needs a newer Duo Mac Microphone."
+                             ? (model.micActive ? "In use: Mac apps hear your iPhone." : "Enable it from the MacPocket floating control or settings on your iPhone.")
+                             : model.micNeedsUpdate ? "This version of MacPocket needs a newer MacPocket Microphone."
                              : "Let Mac apps (dictation, calls, voice mode) hear your iPhone's microphone.")
                             .font(.caption).foregroundStyle(.secondary)
                     }
@@ -532,7 +532,7 @@ struct GeneralPage: View {
                         Text("Same Wi-Fi or hotspot")
                         Text(model.localAddress.isEmpty
                              ? "Starting…"
-                             : "When your iPhone is on the same network (or this Mac is on its hotspot), it connects straight here: fastest, and works without internet. Set up once on the iPhone: Duo Mac settings › Connection › Set up…")
+                             : "When your iPhone is on the same network (or this Mac is on its hotspot), it connects straight here: fastest, and works without internet. Set up once on the iPhone: MacPocket settings › Connection › Set up…")
                             .font(.caption).foregroundStyle(.secondary)
                         if !model.localAddress.isEmpty {
                             Text(model.localAddress).font(.caption.monospaced()).foregroundStyle(.secondary)
@@ -567,7 +567,7 @@ struct AddPhonePage: View {
                             Text("Pair an iPhone").font(.title3.weight(.semibold))
                             VStack(alignment: .leading, spacing: 4) {
                                 PairStep(n: 1, text: "Scan this code with the iPhone's **Camera**")
-                                Text("(In the Duo Mac app: **Scan QR Code**.)")
+                                Text("(In the MacPocket app: **Scan QR Code**.)")
                                     .font(.callout).foregroundStyle(.secondary)
                                     .padding(.leading, 30)
                             }
@@ -593,17 +593,17 @@ struct AddPhonePage: View {
                 Section {
                     DisclosureGroup(isExpanded: $safariHelp) {
                         VStack(alignment: .leading, spacing: 10) {
-                            Label("Scan the QR code with the iPhone's Camera: it opens Duo Mac in the browser.", systemImage: "camera.fill")
+                            Label("Scan the QR code with the iPhone's Camera: it opens MacPocket in the browser.", systemImage: "camera.fill")
                                 .foregroundStyle(.secondary)
                             InstallGuide(detected: model.phoneBrowser, phoneWidth: 100, listWidth: 230)
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 4)
-                            Text("Then open Duo Mac from the Home Screen and click Allow on this Mac.")
+                            Text("Then open MacPocket from the Home Screen and click Allow on this Mac.")
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                         .padding(.top, 6)
                     } label: {
-                        Label("No Duo Mac app on the iPhone? Use it from the Home Screen", systemImage: "safari")
+                        Label("No MacPocket app on the iPhone? Use it from the Home Screen", systemImage: "safari")
                     }
                 }
                 Section {
@@ -875,7 +875,7 @@ struct SetupGuideView: View {
                 .foregroundStyle(.green)
                 .symbolEffect(.bounce, value: page)
             Text("You're all set").font(.largeTitle.weight(.bold))
-            Text("Duo Mac lives in the menu bar. Open it on your iPhone any time.")
+            Text("MacPocket lives in the menu bar. Open it on your iPhone any time.")
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
             Image(systemName: "laptopcomputer.and.iphone").font(.system(size: 20)).foregroundStyle(.secondary)
@@ -939,7 +939,7 @@ struct SetupGuideView: View {
             if !done { actionButtons(s).padding(.top, 4) }
             if !done && (s == .screen || s == .accessibility) {
                 // After an update macOS can show the switch on for the old copy of the app.
-                Text("Already switched on? Select Duo Mac in that list, click –, then Open System Settings again.")
+                Text("Already switched on? Select MacPocket in that list, click –, then Open System Settings again.")
                     .font(.caption)
                     .foregroundStyle(.tertiary)
                     .multilineTextAlignment(.center)
@@ -954,8 +954,8 @@ struct SetupGuideView: View {
         case .tailscale: [("arrow.down.app", "Install Tailscale"), ("person.crop.circle", "Sign in"), ("checkmark.circle", "Connected")]
         case .https: [("safari", "Admin console"), ("lock.fill", "Enable HTTPS"), ("arrow.uturn.backward", "Come back")]
         case .phoneTailscale: [("arrow.down.app", "App Store"), ("person.crop.circle", "Same account"), ("power", "Turn it on")]
-        case .screen: [("gearshape", "Open Settings"), ("switch.2", "Switch on Duo Mac"), ("arrow.clockwise", "Relaunch")]
-        case .accessibility: [("gearshape", "Open Settings"), ("switch.2", "Switch on Duo Mac"), ("checkmark.circle", "Done")]
+        case .screen: [("gearshape", "Open Settings"), ("switch.2", "Switch on MacPocket"), ("arrow.clockwise", "Relaunch")]
+        case .accessibility: [("gearshape", "Open Settings"), ("switch.2", "Switch on MacPocket"), ("checkmark.circle", "Done")]
         case .pair: [("camera.fill", "Scan with Camera"), ("plus.app", "Add to Home Screen"), ("hand.thumbsup.fill", "Allow here")]
         }
     }
@@ -965,7 +965,7 @@ struct SetupGuideView: View {
         switch s {
         case .tailscale:
             switch ts.phase {
-            case .notInstalled: return "Duo Mac uses Tailscale (free) to reach this Mac privately, from anywhere."
+            case .notInstalled: return "MacPocket uses Tailscale (free) to reach this Mac privately, from anywhere."
             case .needsLogin: return "Sign in to Tailscale."
             case .needsApproval: return "Approve this Mac in the Tailscale admin console."
             case .stopped, .notRunning: return "Turn Tailscale on."
@@ -1041,7 +1041,7 @@ struct SettingsToggleHint: View {
                 if let icon = NSApp.applicationIconImage {
                     Image(nsImage: icon).resizable().frame(width: 26, height: 26)
                 }
-                Text("Duo Mac").fontWeight(.medium)
+                Text("MacPocket").fontWeight(.medium)
                 Spacer()
                 Capsule()
                     .fill(on ? Color.accentColor : Color.secondary.opacity(0.35))

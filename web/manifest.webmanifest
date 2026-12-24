@@ -1,6 +1,6 @@
 {
-  "name": "Duo Mac",
-  "short_name": "Duo Mac",
+  "name": "MacPocket",
+  "short_name": "MacPocket",
   "display": "standalone",
   "orientation": "any",
   "background_color": "#1b1c1e",

@@ -8,6 +8,7 @@ final class WebViewController: UIViewController {
     private var web: WKWebView!
     private let bridge = Bridge()
     private let video = NativeVideo()
+    private let glassOverlay = PocketGlassOverlayView()
     private var errorView: UIView?
     private var errorText = ""
     private var retryTimer: Timer?
@@ -66,7 +67,7 @@ final class WebViewController: UIViewController {
         web = w
         let root = UIView()
         root.backgroundColor = .black
-        for v in [video.view, w] {
+        for v in [video.view, w, glassOverlay] {
             v.frame = root.bounds
             v.autoresizingMask = [.flexibleWidth, .flexibleHeight]
             root.addSubview(v)
@@ -76,9 +77,22 @@ final class WebViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        glassOverlay.attach(to: self)
         bridge.onTailnetLogin = { [weak self] in self?.showTailnetLogin() }
         bridge.presenter = self
         bridge.onOpenMac = { [weak self] host, url in self?.open(host: host, pairURL: url) }
+        bridge.onPocketUI = { [weak self] state in
+            self?.glassOverlay.model.apply(state)
+        }
+        glassOverlay.model.onLayout = { [weak self] layout in
+            self?.bridge.sendPocketCommand(act: "layout", value: layout)
+        }
+        glassOverlay.model.onMicToggle = { [weak self] in
+            self?.bridge.sendPocketCommand(act: "mic")
+        }
+        glassOverlay.model.onSettings = { [weak self] in
+            self?.bridge.sendPocketCommand(act: "settings")
+        }
         Tailnet.shared.onChange = { [weak self] s in self?.tailnetChanged(s) }
         Tailnet.shared.start()
         // At once, without waiting for Tailscale: the page opens from its offline copy if it has to, and
@@ -134,7 +148,7 @@ final class WebViewController: UIViewController {
             if !askedToSignIn && !UserDefaults.standard.bool(forKey: "tailnetNotNow") {
                 askedToSignIn = true
                 let a = UIAlertController(title: "Reach your Mac from anywhere",
-                                          message: "Sign in to Tailscale once, here in Duo Mac, and it reaches your Mac without the Tailscale VPN switched on.",
+                                          message: "Sign in to Tailscale once, here in MacPocket, and it reaches your Mac without the Tailscale VPN switched on.",
                                           preferredStyle: .alert)
                 a.addAction(UIAlertAction(title: "Not Now", style: .cancel) { _ in
                     UserDefaults.standard.set(true, forKey: "tailnetNotNow")
@@ -186,7 +200,7 @@ final class WebViewController: UIViewController {
     private func load() {
         print("loading \(Self.home?.absoluteString ?? "-") (tailnet \(Tailnet.shared.state))")
         guard let url = Self.home else {
-            return showError("This copy of Duo Mac doesn't know your Mac's address. Build it again with tools/ios-app.sh on the Mac.")
+            return showError("This copy of MacPocket doesn't know your Mac's address. Build it again with tools/ios-app.sh on the Mac.")
         }
         web.load(URLRequest(url: url, cachePolicy: .useProtocolCachePolicy, timeoutInterval: 15))
     }
@@ -310,7 +324,7 @@ extension WebViewController: WKNavigationDelegate {
         print("load failed: \(e.domain) \(e.code) \(e.localizedDescription)")
         if e.domain == NSURLErrorDomain && e.code == NSURLErrorCancelled { return }
         if errorView == nil {
-            showError("Is Duo Mac open on the Mac, and is Tailscale connected on this iPhone? Once it has opened here, it also works without Tailscale on the same Wi-Fi or hotspot.\n\n(\(e.localizedDescription))")
+            showError("Is MacPocket open on the Mac, and is Tailscale connected on this iPhone? Once it has opened here, it also works without Tailscale on the same Wi-Fi or hotspot.\n\n(\(e.localizedDescription))")
         }
         // Once more in 5 s (Tailscale may just be switching on), unless a load is already under way then.
         retryTimer?.invalidate()
