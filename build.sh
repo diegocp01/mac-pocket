@@ -7,8 +7,24 @@ cd "$(dirname "$0")"
 
 echo "▸ Building MacPocket helper…"
 mkdir -p build
-if ! swift build -c release --package-path helper > build/swift-build.log 2>&1; then grep -E "error" build/swift-build.log; echo "✗ Build failed"; exit 1; fi
-BIN="$(swift build -c release --package-path helper --show-bin-path)/NanoHelper"
+SWIFT_BUILD_ARGS=(-c release --package-path helper)
+if [ -n "${SWIFT_BUILD_SYSTEM:-}" ]; then
+  SWIFT_BUILD_ARGS=(--build-system "$SWIFT_BUILD_SYSTEM" "${SWIFT_BUILD_ARGS[@]}")
+fi
+if ! swift build "${SWIFT_BUILD_ARGS[@]}" > build/swift-build.log 2>&1; then
+  # Swift 6.4's default swiftbuild (XCBuild) backend can fail with standalone Command Line Tools:
+  # fall back to SwiftPM's native build system when available.
+  if [ -z "${SWIFT_BUILD_SYSTEM:-}" ] && grep -qE "SessionFailedError|Could not initialize build system|Unknown error parsing property list" build/swift-build.log; then
+    echo "  (retrying with SwiftPM native build system…)"
+    SWIFT_BUILD_ARGS=(--build-system native -c release --package-path helper)
+    if ! swift build "${SWIFT_BUILD_ARGS[@]}" > build/swift-build.log 2>&1; then
+      grep -E "error" build/swift-build.log; echo "✗ Build failed"; exit 1
+    fi
+  else
+    grep -E "error" build/swift-build.log; echo "✗ Build failed"; exit 1
+  fi
+fi
+BIN="$(swift build "${SWIFT_BUILD_ARGS[@]}" --show-bin-path 2>/dev/null)/NanoHelper"
 [ -x "$BIN" ] || { echo "Build failed"; exit 1; }
 # The real binaries live in hidden .bin folders behind symlinks: Spotlight indexes neither, so searching
 # "MacPocket" finds the app and not a bare executable (which opens in Terminal, without the app's permissions).
