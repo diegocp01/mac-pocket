@@ -35,6 +35,7 @@ final class PocketOverlayModel: ObservableObject {
 
     func apply(_ m: [String: Any]) {
         let prevVisible = visible
+        let prevLayout = layout
         let prevLid = lidY
         let prevScreenOnly = screenOnly
         let prevMicLive = micLive || micStarting
@@ -53,7 +54,7 @@ final class PocketOverlayModel: ObservableObject {
         shy = m["shy"] as? Bool ?? shy
         if let top = m["topInset"] as? NSNumber { topInset = CGFloat(top.doubleValue) }
 
-        if prevVisible != visible || abs(prevLid - lidY) > 0.5 || prevScreenOnly != screenOnly
+        if prevVisible != visible || prevLayout != layout || abs(prevLid - lidY) > 0.5 || prevScreenOnly != screenOnly
             || prevMicLive != (micLive || micStarting) || abs(prevTop - topInset) > 0.5 {
             onLayoutChange?()
         }
@@ -176,7 +177,13 @@ final class PocketGlassOverlayView: UIView {
         let dockY: CGFloat
         if model.screenOnly {
             dockY = max(model.topInset >= 70 ? model.topInset - 36 : safeAreaInsets.top + 10, 12)
+        } else if model.layout == "trackpad" {
+            // Full Trackpad mode: move the Liquid Glass bar onto the bottom (horizontal) trackpad screen
+            // so the upper (vertical) Mac desktop screen is 100% unobstructed.
+            let safeB = max(safeAreaInsets.bottom, 12)
+            dockY = max(12, min(H - dockSize.height - safeB, model.lidY + 12))
         } else {
+            // Keyboard mode: stay on the upper (vertical) screen just above the fold seam.
             dockY = max(12, min(H - dockSize.height - 12, model.lidY - dockSize.height - 8))
         }
 

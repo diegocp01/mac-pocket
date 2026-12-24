@@ -11,7 +11,7 @@ export const DEFAULTS = {
   padSounds: true,      // click sounds for the trackpad's drag and the shortcut buttons
   volume: 0.55,
   haptics: true,
-  padButtons: true,     // copy, paste, undo, dictate, return beside the trackpad (when there's room)
+  padButtons: false,    // clean full-surface trackpad by default (optional side shortcut buttons in Settings)
   toolButtons: 'command,copy,paste,undo,redo,screenshot,ret,dictate,keyboard', // full screen: which buttons show next to ⚙︎ (always there)
   fnStandard: false,    // top row sends F1…F12 instead of the Mac app's keys (appkeys.js)
   quality: 'balanced',  // fast | balanced | sharp
@@ -41,7 +41,7 @@ export const DEFAULTS = {
   pocketDock: true,     // MacPocket floating Liquid Glass control bar (Keyboard, Trackpad, Mic, Settings)
   dockAlign: 'right',   // left | center | right along the fold seam
   dockCollapsed: false, // compact orb when minimized
-  defaultsRev: 8,       // bumped when a default changes for everyone (see upgrade)
+  defaultsRev: 9,       // bumped when a default changes for everyone (see upgrade)
 };
 
 /** Settings saved before defaults changed take the new defaults for those keys. */
@@ -66,6 +66,8 @@ export function upgrade(v) {
   if (!(v.defaultsRev >= 7) && typeof v.toolButtons === 'string' && !v.toolButtons.includes('ret')) {
     v.toolButtons = v.toolButtons ? `${v.toolButtons},ret` : 'ret';
   }
+  // rev 9: Trackpad layout is a clean edge-to-edge trackpad with no side shortcut buttons by default
+  if (!(v.defaultsRev >= 9)) delete v.padButtons;
   v.defaultsRev = DEFAULTS.defaultsRev;
   return v;
 }
