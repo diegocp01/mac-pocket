@@ -1,0 +1,22 @@
+name: stress
+on:
+  push:
+    branches: ["scratch/**"]
+permissions:
+  contents: read
+jobs:
+  stress:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, xcode-27]
+    steps:
+      - uses: actions/checkout@v5
+      - run: sw_vers
+      - run: swift build -c release --package-path helper 2>&1 | grep -E "error|Compiling|Build" | tail -8
+      - run: '"$(swift build -c release --package-path helper --show-bin-path)/NanoHelper" --nano-selftest'
+      - run: '"$(swift build -c release --package-path helper --show-bin-path)/NanoHelper" --stress now,one,pr 720 3'
+      - if: always()
+        run: ls -la /Library/Logs/DiagnosticReports | grep -i windowserver || echo "no window server reports"

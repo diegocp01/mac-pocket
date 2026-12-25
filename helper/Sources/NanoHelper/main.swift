@@ -82,6 +82,11 @@ if CommandLine.arguments.contains("--nano-selftest") {
     exit(ok && longest < 1 ? 0 : 1)
 }
 
+if CommandLine.arguments.contains("--flood") { Flood.run() }
+if let i = CommandLine.arguments.firstIndex(of: "--stress") {
+    Stress.run(CommandLine.arguments[i + 1], seconds: Double(CommandLine.arguments[i + 2])!, floods: Int(CommandLine.arguments[i + 3])!)
+}
+
 if let path = options.snapshotUI {
     UISnapshot.render(core: core, to: path)
     exit(0)
