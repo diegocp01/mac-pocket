@@ -18,6 +18,11 @@ jobs:
         run: swift build -c release --package-path helper
       - name: Sign-in and pairing self-test
         run: '"$(swift build -c release --package-path helper --show-bin-path)/NanoHelper" --selftest-auth'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Pair, stream and quit with the test pattern
+        run: node tools/smoke.mjs "$(swift build -c release --package-path helper --show-bin-path)/NanoHelper"
       - name: Build the launcher
         run: swiftc -O -target arm64-apple-macos14.0 -o "$RUNNER_TEMP/launcher" launcher/main.swift
       - name: Build the microphone driver
