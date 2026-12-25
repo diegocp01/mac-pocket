@@ -59,6 +59,19 @@ if let path = options.snapshotUI {
     exit(0)
 }
 
+// Keep a single MacPocket helper per port: if a healthy copy is already running, bring it forward
+// and exit cleanly; if an old copy is wedged, clean it up so this instance takes over port 8890.
+let instanceLock: InstanceLock?
+switch InstanceLock.acquire(dir: core.store.dir, port: core.port, headless: options.headless) {
+case .acquired(let lock):
+    instanceLock = lock
+case .alreadyRunning:
+    exit(0)
+case .unavailable:
+    instanceLock = nil
+}
+_ = instanceLock
+
 // Started by Duo Mac.app (not a test run): open it again if the helper crashes. (At login, Login Items opens it.)
 if ProcessInfo.processInfo.environment["NANO_LAUNCHER_APP"] != nil {
     Watchdog.start()

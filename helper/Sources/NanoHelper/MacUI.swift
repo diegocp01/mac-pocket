@@ -140,7 +140,7 @@ extension AppModel {
     /// was never set up, the missing steps are the setup guide's business.)
     var problem: MacProblem? {
         if serverError != nil {
-            return MacProblem(text: "Port \(port) is used by another app: quit it, or restart the Mac")
+            return MacProblem(text: "Port \(port) is used by another app. Close it, or click Try Again.", fix: .retryPort)
         }
         guard setUpBefore else { return nil }
         if reachTrouble, let p = tailscaleProblem { return p }
@@ -185,7 +185,7 @@ extension AppModel {
 /// Something that keeps the iPhone from using this Mac, and the button that fixes it (if there is one).
 struct MacProblem: Equatable {
     enum Fix {
-        case screenRecording, accessibility, getTailscale, openTailscale, signIn, adminConsole, enableHTTPS, checkAgain
+        case screenRecording, accessibility, getTailscale, openTailscale, signIn, adminConsole, enableHTTPS, checkAgain, retryPort
 
         var title: String {
             switch self {
@@ -196,6 +196,7 @@ struct MacProblem: Equatable {
             case .adminConsole: "Admin Console…"
             case .enableHTTPS: "Turn On HTTPS…"
             case .checkAgain: "Check Again"
+            case .retryPort: "Try Again"
             }
         }
 
@@ -209,6 +210,7 @@ struct MacProblem: Equatable {
             case .adminConsole: a.openAdmin()
             case .enableHTTPS: a.enableHTTPS()
             case .checkAgain: a.checkTailscale()
+            case .retryPort: a.retryServer()
             }
         }
     }
@@ -227,6 +229,7 @@ struct ProblemLine: View {
             Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
             VStack(alignment: .leading, spacing: 6) {
                 Text(problem.text)
+                    .fixedSize(horizontal: false, vertical: true)
                 if let fix = problem.fix {
                     Button(fix.title) { fix.run(actions) }.controlSize(.small)
                 }

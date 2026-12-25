@@ -71,7 +71,10 @@ final class Tailscale {
         if reads.wait(timeout: .now() + timeout) == .timedOut {
             timedOut = true
             p.terminate()
-            _ = reads.wait(timeout: .now() + 2)
+            if reads.wait(timeout: .now() + 1.5) == .timedOut, p.isRunning {
+                kill(p.processIdentifier, SIGKILL)
+                _ = reads.wait(timeout: .now() + 0.5)
+            }
         }
         p.waitUntilExit()
         let text = String(decoding: outData, as: UTF8.self) + String(decoding: errData, as: UTF8.self)
@@ -226,14 +229,27 @@ final class Tailscale {
         }
     }
 
-    func stopServing(port: UInt16, wait: Bool = false) {
-        let work = {
+    func stopServing(port: UInt16, wait: Bool = false, maxWait: TimeInterval = 2.5) {
+        let runStop: (TimeInterval, TimeInterval) -> Void = { statusTimeout, offTimeout in
             let target = "http://127.0.0.1:\(port)"
-            guard (Tailscale.run(["serve", "status", "--json"], timeout: 4)?.text ?? "").contains(target) else { return }
-            _ = Tailscale.run(["serve", "--https=443", "off"], timeout: 5)
+            guard (Tailscale.run(["serve", "status", "--json"], timeout: statusTimeout)?.text ?? "").contains(target) else { return }
+            _ = Tailscale.run(["serve", "--https=443", "off"], timeout: offTimeout)
             Log.info("Tailscale: stopped serving this Mac")
         }
-        if wait { queue.sync(execute: work) } else { queue.async(execute: work) }
+        if wait {
+            // Run off the serial `queue` with a strict deadline so quitting can never hang behind an
+            // in-flight Tailscale check/probe (which can wait up to 25 s) while holding port 8890.
+            let done = DispatchSemaphore(value: 0)
+            DispatchQueue.global(qos: .userInitiated).async {
+                runStop(1.2, 1.5)
+                done.signal()
+            }
+            if done.wait(timeout: .now() + maxWait) == .timedOut {
+                Log.warn("Tailscale: timed out waiting to stop serving on quit")
+            }
+        } else {
+            queue.async { runStop(4, 5) }
+        }
     }
 
     /// The tailnet's name for the device at `ip` ("iPhone 15 Pro"), delivered on `replyQueue`.

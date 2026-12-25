@@ -121,6 +121,7 @@ struct StatusActions {
     func setStayReachable(_ on: Bool) { core.setStayReachable(on) }
     func answer(_ id: UUID, allow: Bool) { core.answerPairing(id, allow: allow) }
     func checkTailscale() { core.refreshTailscale() }
+    func retryServer() { core.retryServer() }
 
     func openLoginItems() { LoginItem.openSettings() }
 

@@ -72,6 +72,19 @@ final class LocalMode {
         }
     }
 
+    func stop() {
+        let done = DispatchSemaphore(value: 0)
+        queue.async {
+            self.monitor?.cancel()
+            self.monitor = nil
+            let s = self.server
+            self.server = nil
+            s?.stop()
+            done.signal()
+        }
+        _ = done.wait(timeout: .now() + 0.5)
+    }
+
     /// queue: (re)start the entrance with a certificate for the current addresses, if they changed.
     private func refresh(force: Bool = false) {
         let now = LocalMode.privateAddresses()
