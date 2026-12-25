@@ -53,12 +53,15 @@ if CommandLine.arguments.contains("--nano-selftest") {
         }
         let before = DisplayInfo.onlineDisplays().count
         report("before")
-        step("created") { nd.ensure(width: 1280, height: 910) != nil }
-        step("mirroring") { nd.mirrorAllDisplays() && !nd.stalled }
+        func mirrors() -> Bool { DisplayInfo.onlineDisplays().allSatisfy { $0 == nd.displayID || CGDisplayMirrorsDisplay($0) == nd.displayID } }
+        step("made and mirrored") {
+            nd.ensure(width: 1280, height: 910) != nil && nd.mirrorAllDisplays() && !nd.stalled && mirrors()
+        }
+        print("     sharp: \(nd.isRetina)")
         report("mirroring")
-        step("another shape") { nd.ensure(width: 1280, height: 800) != nil && nd.mirrorAllDisplays() }
-        step("a shape it has") { nd.ensure(width: 1280, height: 910) != nil && nd.mirrorAllDisplays() }
-        step("another size") { nd.ensure(width: 1400, height: 1000) != nil && nd.mirrorAllDisplays() && !nd.stalled }
+        step("another shape") { nd.ensure(width: 1280, height: 800) != nil && nd.mirrorAllDisplays() && mirrors() }
+        step("a shape it has") { nd.ensure(width: 1280, height: 910) != nil && nd.mirrorAllDisplays() && mirrors() }
+        step("another size") { nd.ensure(width: 1400, height: 1000) != nil && nd.mirrorAllDisplays() && !nd.stalled && mirrors() }
         report("another size")
         step("removed") {
             nd.destroy()
