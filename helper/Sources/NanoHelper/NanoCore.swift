@@ -830,7 +830,7 @@ final class NanoCore {
             }
             // Given up on meanwhile: the phone has been told, and shows the Mac's own screen already.
             let late = endSetup()
-            if late || (nano.stalled && !lidClosed) { noteHang() }
+            if late { noteHang() } // (merely slow, over 5 s in all: a minute and a half, by nanoStalledAt)
             if late || (nanoFailed && nano.isActive) {
                 nanoStalledAt = Date()
                 source.stopAndWait(timeout: 1)
@@ -1060,19 +1060,16 @@ final class NanoCore {
     private static var _lastWake = Date.distantPast
     private static let wakeLock = NSLock()
     private static var unlockedSince: Date?
-    private static var lockedAt = Date.distantPast
 
     /// Unlocked, screen on, and steadily so for 2 s: right after the screen wakes the session can briefly
     /// look unlocked while the lock screen is up, and reconfiguring displays there goes wrong.
     static func unlockedForSure() -> Bool {
         let ok = !screenIsLocked() && CGDisplayIsAsleep(CGMainDisplayID()) == 0
-        if !ok { unlockedSince = nil; lockedAt = Date(); return false }
+        if !ok { unlockedSince = nil; return false }
         let since = unlockedSince ?? Date()
         unlockedSince = since
         // Reshaping the displays 3 s after waking them once froze macOS's window server: wait 5.
-        // Just unlocked: 5 as well. Mirroring about 3 s after unlocking hung the window server (2026-12-24, hungAt).
-        let settle: TimeInterval = Date().timeIntervalSince(lockedAt) < 60 ? 5 : 2
-        return Date().timeIntervalSince(since) >= settle && Date().timeIntervalSince(lastWake) >= 5
+        return Date().timeIntervalSince(since) >= 2 && Date().timeIntervalSince(lastWake) >= 5
     }
 
     /// The smallest width macOS usually renders sharp (Macs differ).
