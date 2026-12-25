@@ -481,7 +481,7 @@ export class Sheet {
     const L = settings.layout, keys = L === 'laptop' || L === 'keyboard' || L === 'remote';
     const layoutNote = L === 'remote'
       ? 'For when the Mac’s screen is somewhere else, like a TV over AirPlay: this iPhone is just its keyboard and trackpad, and shows no picture. Upright: the Mac’s keyboard over the trackpad. Sideways: shortcut buttons over it (tap a text field, or ⌨︎, to type).'
-      : `${{ laptop: 'Keyboard and trackpad below the screen.', keyboard: 'Just the keyboard below the screen; the screen is the trackpad.', trackpad: 'Just a big trackpad below the screen. Tap a text field, or ⌨︎, to type.', screen: 'Screen only. Tap a text field, or ⌨︎, to type.' }[L] || ''} With the iPhone upright. Turned sideways${settings.seenDuo ? ' or folded' : ''}, it’s Screen only and the whole screen is a trackpad.`;
+      : `${{ laptop: 'Keyboard and trackpad below the screen.', keyboard: 'Just the keyboard below the screen; the screen is the trackpad.', trackpad: 'Full-surface trackpad below the screen with the Liquid Glass bar on the bottom half. Tap a text field, or switch to Keys, to type.', screen: 'Screen only. Tap a text field, or ⌨︎, to type.' }[L] || ''} With the iPhone upright. Turned sideways${settings.seenDuo ? ' or folded' : ''}, it’s Screen only and the whole screen is a trackpad.`;
     const html = `
 <div class="panel">
   <header><h2>Settings</h2><button type="button" class="x" data-act="close" aria-label="Close settings"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></header>
@@ -508,7 +508,7 @@ export class Sheet {
           : 'Tap where you want to click, drag to drag. Two fingers scroll, three or four swipe.')
       : L === 'keyboard' ? '' : cards('touchscreen', 'Touching the screen', [['true', 'Tap to click', tapArt(true)], ['false', 'Ignore', tapArt(false)]], 'A tap on the Mac’s screen clicks there')}
     ${L === 'trackpad'
-      ? cards('padButtons', 'Beside the trackpad', [['true', 'Shortcut buttons', padArt(true)], ['false', 'Just the trackpad', padArt(false)]], 'Copy, paste, undo, redo, dictate, return')
+      ? cards('padButtons', 'Trackpad surface', [['false', 'Just the trackpad', padArt(false)], ['true', 'Shortcut buttons', padArt(true)]], 'Clean full-surface trackpad by default, or optional side shortcut buttons')
       : ''}
     ${L === 'laptop' ? cards('theme', 'Finish', [['spaceblack', 'Space Black', keyboardArt(false)], ['silver', 'Silver', keyboardArt(true)]]) : ''}
     ${settings.seenDuo ? cards('foldCloses', 'When folded', [['true', 'Closed lid', foldArt(true)], ['false', 'Keep using it', foldArt(false)]],

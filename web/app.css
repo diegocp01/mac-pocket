@@ -427,8 +427,9 @@ html.native-video #screen { visibility: hidden; }
 }
 #type-btn[hidden] { display: none; }
 
-/* Trackpad layout: no keyboard, the trackpad fills the bottom half. */
+/* Trackpad layout: no keyboard, the trackpad fills the entire bottom half. */
 #app.pad-only #keyboard, #app.pad-only #keypop { display: none; }
+#app.pad-only #trackpad { border-radius: 14px; }
 
 /* Keyboard and Settings buttons when there's no keyboard: top right of the trackpad half, or the
    bottom right of the screen in Screen only. */
@@ -1676,6 +1677,12 @@ html.native-glass #mic-live-pill {
   left: 50%;
   right: auto;
   transform: translate3d(calc(-50% + var(--drag-x)), 0, 0);
+}
+
+/* In Full Trackpad mode, place the Liquid Glass control on the bottom (horizontal) trackpad screen
+   so the upper Mac desktop screen stays completely unobstructed. */
+#pocket-dock.in-deck {
+  top: calc(var(--lid-h) + 12px);
 }
 
 /* In Screen-only mode, float gracefully near top edge so bottom-right #tools stay unobstructed */

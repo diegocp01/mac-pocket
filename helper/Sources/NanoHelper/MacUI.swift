@@ -1,7 +1,15 @@
 // The Mac side's interface: a menu bar panel for everyday use, a Settings window (System Settings
 // style, opened from the panel) and a step-by-step setup guide for the first run.
 import AppKit
+import Combine
 import SwiftUI
+
+/// Minimal ObservableObject state box so MacPocket builds cleanly with standalone macOS
+/// Command Line Tools (where Apple's `SwiftUIMacros` plugin for `@State` is omitted).
+private final class StateBox<Value>: ObservableObject {
+    @Published var value: Value
+    init(_ value: Value) { self.value = value }
+}
 
 // MARK: - Shared bits
 
@@ -383,7 +391,7 @@ struct MenuRow: View {
     let title: String
     let symbol: String
     let action: () -> Void
-    @State private var hover = false
+    @StateObject private var hover = StateBox(false)
 
     var body: some View {
         Button(action: action) {
@@ -394,12 +402,12 @@ struct MenuRow: View {
             }
             .padding(.horizontal, 8)
             .padding(.vertical, 5)
-            .foregroundStyle(hover ? Color.white : Color.primary)
-            .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(hover ? Color.accentColor : .clear))
+            .foregroundStyle(hover.value ? Color.white : Color.primary)
+            .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(hover.value ? Color.accentColor : .clear))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .onHover { hover = $0 }
+        .onHover { hover.value = $0 }
     }
 }
 
@@ -555,7 +563,7 @@ struct AddPhonePage: View {
     @ObservedObject var model: AppModel
     let actions: StatusActions
     let openGuide: () -> Void
-    @State private var safariHelp = false
+    @StateObject private var safariHelp = StateBox(false)
 
     var body: some View {
         Form {
@@ -591,7 +599,7 @@ struct AddPhonePage: View {
                     .padding(.vertical, 8)
                 }
                 Section {
-                    DisclosureGroup(isExpanded: $safariHelp) {
+                    DisclosureGroup(isExpanded: $safariHelp.value) {
                         VStack(alignment: .leading, spacing: 10) {
                             Label("Scan the QR code with the iPhone's Camera: it opens MacPocket in the browser.", systemImage: "camera.fill")
                                 .foregroundStyle(.secondary)
@@ -743,7 +751,12 @@ struct SetupGuideView: View {
     let actions: StatusActions
     let finish: () -> Void
     /// nil: the welcome page; past the last step: all done.
-    @State private var page: Int
+    @StateObject private var pageBox: StateBox<Int>
+
+    private var page: Int {
+        get { pageBox.value }
+        nonmutating set { pageBox.value = newValue }
+    }
 
     init(model: AppModel, actions: StatusActions, finish: @escaping () -> Void, page: Int? = nil) {
         self.model = model
@@ -751,7 +764,7 @@ struct SetupGuideView: View {
         self.finish = finish
         // Start at the welcome page the first time; after a relaunch, at the first unfinished step.
         let open = SetupStep.firstOpen(model)
-        _page = State(initialValue: page ?? (SetupStep.allCases.filter { $0.done(model) }.isEmpty ? -1 : (open?.rawValue ?? SetupStep.allCases.count)))
+        _pageBox = StateObject(wrappedValue: StateBox(page ?? (SetupStep.allCases.filter { $0.done(model) }.isEmpty ? -1 : (open?.rawValue ?? SetupStep.allCases.count))))
     }
 
     private var step: SetupStep? { SetupStep(rawValue: page) }
@@ -1029,7 +1042,7 @@ struct SetupGuideView: View {
 struct SettingsToggleHint: View {
     let pane: String
     let symbol: String
-    @State private var on = false
+    @StateObject private var on = StateBox(false)
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -1044,17 +1057,17 @@ struct SettingsToggleHint: View {
                 Text("MacPocket").fontWeight(.medium)
                 Spacer()
                 Capsule()
-                    .fill(on ? Color.accentColor : Color.secondary.opacity(0.35))
+                    .fill(on.value ? Color.accentColor : Color.secondary.opacity(0.35))
                     .frame(width: 38, height: 22)
-                    .overlay(alignment: on ? .trailing : .leading) {
+                    .overlay(alignment: on.value ? .trailing : .leading) {
                         Circle().fill(.white).padding(2).shadow(radius: 1)
                     }
                     .overlay(alignment: .bottomTrailing) {
                         Image(systemName: "cursorarrow")
                             .font(.system(size: 18))
                             .foregroundStyle(.primary)
-                            .offset(x: on ? 6 : 26, y: on ? 12 : 34)
-                            .opacity(on ? 1 : 0.0001)
+                            .offset(x: on.value ? 6 : 26, y: on.value ? 12 : 34)
+                            .opacity(on.value ? 1 : 0.0001)
                     }
             }
             .padding(10)
@@ -1065,7 +1078,7 @@ struct SettingsToggleHint: View {
         .frame(width: 330)
         .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.quaternary.opacity(0.6)))
         .onReceive(Timer.publish(every: 1.4, on: .main, in: .common).autoconnect()) { _ in
-            withAnimation(.spring(duration: 0.35)) { on.toggle() }
+            withAnimation(.spring(duration: 0.35)) { on.value.toggle() }
         }
     }
 }

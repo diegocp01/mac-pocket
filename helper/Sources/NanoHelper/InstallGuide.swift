@@ -36,76 +36,82 @@ enum PhoneBrowser: String, CaseIterable, Identifiable {
     }
 }
 
+/// Observable state for `InstallGuide` so it compiles with standalone macOS Command Line Tools
+/// (where Apple's `SwiftUIMacros` plugin for `@State` is omitted).
+private final class InstallGuideState: ObservableObject {
+    @Published var browser: PhoneBrowser = .safari
+    @Published var step = 0
+    var pausedUntil = Date.distantPast
+}
+
 /// Add to Home Screen, tap by tap: a miniature iPhone plays each screen while the list follows along.
 /// Picks the browser the iPhone actually used once it has opened the page.
 struct InstallGuide: View {
     var detected: PhoneBrowser?
     var phoneWidth: CGFloat = 120
     var listWidth: CGFloat = 260
-    @State private var browser: PhoneBrowser = .safari
-    @State private var step = 0
-    @State private var pausedUntil = Date.distantPast
+    @StateObject private var state = InstallGuideState()
     private let tick = Timer.publish(every: 2.6, on: .main, in: .common).autoconnect()
 
     var body: some View {
-        let steps = browser.steps
+        let steps = state.browser.steps
         HStack(alignment: .center, spacing: phoneWidth < 110 ? 14 : 20) {
             ZStack {
                 ForEach(Array(steps.enumerated()), id: \.offset) { i, s in
-                    PhoneMock(scene: s.scene, width: phoneWidth).opacity(i == step ? 1 : 0)
+                    PhoneMock(scene: s.scene, width: phoneWidth).opacity(i == state.step ? 1 : 0)
                 }
             }
-            .animation(.easeInOut(duration: 0.35), value: step)
+            .animation(.easeInOut(duration: 0.35), value: state.step)
             VStack(alignment: .leading, spacing: 3) {
-                Picker("Browser", selection: $browser) {
+                Picker("Browser", selection: $state.browser) {
                     ForEach(PhoneBrowser.allCases) { Text($0.rawValue).tag($0) }
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
                 .frame(width: min(170, listWidth))
                 Group {
-                    if let detected, detected == browser {
+                    if let detected, detected == state.browser {
                         Label("Your iPhone opened it in \(detected.rawValue)", systemImage: "checkmark.circle.fill")
                             .foregroundStyle(.green)
                     } else {
-                        Text("If the QR code opened in \(browser.rawValue):").foregroundStyle(.secondary)
+                        Text("If the QR code opened in \(state.browser.rawValue):").foregroundStyle(.secondary)
                     }
                 }
                 .font(.caption)
                 .padding(.vertical, 4)
                 ForEach(Array(steps.enumerated()), id: \.offset) { i, s in
                     Button {
-                        step = i
-                        pausedUntil = Date().addingTimeInterval(6)
+                        state.step = i
+                        state.pausedUntil = Date().addingTimeInterval(6)
                     } label: {
                         HStack(spacing: 8) {
                             Text("\(i + 1)")
                                 .font(.caption.weight(.semibold))
-                                .foregroundStyle(i == step ? .white : .secondary)
+                                .foregroundStyle(i == state.step ? .white : .secondary)
                                 .frame(width: 19, height: 19)
-                                .background(Circle().fill(i == step ? Color.accentColor : Color.secondary.opacity(0.15)))
+                                .background(Circle().fill(i == state.step ? Color.accentColor : Color.secondary.opacity(0.15)))
                             s.text
                                 .font(.callout)
-                                .foregroundStyle(i == step ? .primary : .secondary)
+                                .foregroundStyle(i == state.step ? .primary : .secondary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         .padding(.vertical, 3)
                         .padding(.horizontal, 6)
                         .frame(maxWidth: listWidth, alignment: .leading)
-                        .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(i == step ? Color.accentColor.opacity(0.12) : .clear))
+                        .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(i == state.step ? Color.accentColor.opacity(0.12) : .clear))
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                 }
             }
-            .animation(.easeOut(duration: 0.2), value: step)
+            .animation(.easeOut(duration: 0.2), value: state.step)
         }
         .onReceive(tick) { _ in
-            if Date() > pausedUntil { step = (step + 1) % browser.steps.count }
+            if Date() > state.pausedUntil { state.step = (state.step + 1) % state.browser.steps.count }
         }
-        .onChange(of: browser) { step = 0 }
-        .onChange(of: detected) { if let detected { browser = detected } }
-        .onAppear { if let detected { browser = detected } }
+        .onChange(of: state.browser) { state.step = 0 }
+        .onChange(of: detected) { if let detected { state.browser = detected } }
+        .onAppear { if let detected { state.browser = detected } }
     }
 }
 

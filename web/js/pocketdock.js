@@ -237,13 +237,13 @@ export class PocketDock {
     this.el.classList.toggle('align-left', s.align === 'left');
     this.el.classList.toggle('align-center', s.align === 'center');
     this.el.classList.toggle('align-right', s.align !== 'left' && s.align !== 'center');
+    const kbActive = !s.screenOnly && (s.layout === 'laptop' || s.layout === 'keyboard');
+    const padActive = !s.screenOnly && s.layout === 'trackpad';
     this.el.classList.toggle('in-screen', !!s.screenOnly);
+    this.el.classList.toggle('in-deck', padActive);
     this.el.classList.toggle('mic-armed', !!s.micEnabled && !s.micLive);
     this.el.classList.toggle('mic-live', !!s.micLive);
     this.el.classList.toggle('shy', !!s.shy);
-
-    const kbActive = !s.screenOnly && (s.layout === 'laptop' || s.layout === 'keyboard');
-    const padActive = !s.screenOnly && s.layout === 'trackpad';
     this.btns.laptop.classList.toggle('active', kbActive);
     this.btns.laptop.setAttribute('aria-pressed', String(kbActive));
     this.btns.trackpad.classList.toggle('active', padActive);

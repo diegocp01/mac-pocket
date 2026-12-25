@@ -10,8 +10,8 @@ Built on top of <a href="https://github.com/Fume-Finance/duo-mac">Fume-Finance/d
 ## What's Customized in MacPocket
 
 - **Upper half — Edge-to-edge macOS desktop:** Adaptive virtual display (`CGVirtualDisplay`) sized to match the iPhone Duo's upper screen, running edge-to-edge with zero wasted bezel.
-- **Lower half — Space Black MacBook keyboard &amp; trackpad:** Space Black MacBook Pro finish with haptic feedback, mini trackpad below the keyboard, and instant switch to Full-Size Trackpad mode.
-- **Floating Liquid Glass control:** Instant one-tap switching between **Keyboard** (`Keys`), **Full Trackpad** (`Pad`), **Microphone** (`Mic`), and **Settings** (`⚙︎`), with horizontal drag-to-snap along the fold seam, collapse-to-orb mode, and auto-shy behavior near the Mac pointer. Uses native SwiftUI Liquid Glass (`GlassEffectContainer` + `.glassEffect`) in the iOS 26/27 app and refractive optical Liquid Glass in the Home Screen web app.
+- **Lower half — Space Black MacBook keyboard &amp; pure full-surface trackpad:** Space Black MacBook Pro finish with haptic feedback, mini trackpad below the keyboard, and instant switch to a clean, edge-to-edge Full Trackpad filling the entire bottom half (no cluttering side buttons).
+- **Floating Liquid Glass control:** Instant one-tap switching between **Keyboard** (`Keys`), **Full Trackpad** (`Pad`), **Microphone** (`Mic`), and **Settings** (`⚙︎`), with horizontal drag-to-snap and collapse-to-orb mode. Sits on the upper vertical screen in Keyboard mode (clear of keys) and glides down onto the bottom horizontal screen in Full Trackpad mode so your Mac desktop stays 100% unobstructed. Uses native SwiftUI Liquid Glass (`GlassEffectContainer` + `.glassEffect`) in the iOS 26/27 app and refractive optical Liquid Glass in the Home Screen web app.
 - **Automatic iPhone microphone forwarding &amp; visible recording indicator:** Virtual Core Audio loopback driver (`MacPocketMicrophone.driver`) activates your iPhone microphone only when a Mac app starts listening, displays a live crimson Liquid Glass **`Mac Mic Live`** indicator pill with real-time audio level bars, and automatically restores your Mac's previous microphone on disconnect or quit.
 - **Connectivity:** Direct local TLS over same Wi-Fi/hotspot and private end-to-end encrypted Tailscale over cellular/5G.
 
@@ -37,7 +37,7 @@ A small menu bar app on the Mac captures the screen and sends only the parts tha
 
 You need:
 
-- A Mac with Apple silicon on **macOS 14** or later, with the Xcode Command Line Tools (`xcode-select --install`).
+- A Mac with Apple silicon on **macOS 14** or later, with the Apple Command Line Tools (`xcode-select --install` — no full Xcode required).
 - **Tailscale** (free for personal use) on the Mac and on the iPhone, signed in to the same account. On the iPhone, allow the VPN configuration and turn on *VPN On Demand* so it stays connected.
 
 ### 1. Build it

@@ -114,7 +114,8 @@ macCursor.onRender = () => {
   };
   toolsEl.classList.toggle('shy', !!onScreen && !toolsEl.hidden && near(toolsEl));
   statsEl.classList.toggle('shy', !!onScreen && !statsEl.hidden && statsEl.parentElement === app && near(statsEl));
-  const nextShy = livePointer && !pocketDockEl.hidden && near(pocketDockEl, 88);
+  const dockOnScreen = !app.classList.contains('pad-only');
+  const nextShy = livePointer && dockOnScreen && !pocketDockEl.hidden && near(pocketDockEl, 88);
   if (nextShy !== pocketShy) {
     pocketShy = nextShy;
     pocketDock?.setShy(nextShy);
@@ -666,9 +667,14 @@ function syncPocketDock() {
     micStarting,
     micInstalled: cfg?.mic ? !!cfg.mic.installed : true,
   });
-  // In Trackpad mode, hide duplicate Settings (and Dictate when side buttons are shown) in #tools
-  // so the Floating Liquid Glass control stays clean and uncrowded.
+  if (v.layout === 'trackpad' && pocketShy) {
+    pocketShy = false;
+    pocketDock.setShy(false);
+  }
+  // In Trackpad mode with the Floating Liquid Glass control on, hide the legacy #tools strip so the
+  // bottom half stays a clean, unobstructed full-surface trackpad.
   const inPad = v.layout === 'trackpad' && settings.pocketDock !== false;
+  if (v.layout === 'trackpad') toolsEl.hidden = inPad;
   const toolSetBtn = $('#tool-set');
   if (toolSetBtn) toolSetBtn.hidden = inPad;
   const toolMicBtn = $('#tool-mic');
@@ -791,7 +797,8 @@ function layout() {
   app.classList.toggle('pad-only', padOnly);
   app.classList.toggle('remote', remote);
   app.classList.toggle('remote-kb', remote && !!v.kb);
-  $('#tools').hidden = v.layout === 'laptop' || v.layout === 'keyboard' || remote;
+  $('#tools').hidden = v.layout === 'laptop' || v.layout === 'keyboard' || remote
+    || (v.layout === 'trackpad' && settings.pocketDock !== false);
   // Full screen: the buttons in a row along the bottom (next to the stats), or, where the row
   // doesn't fit (folded upright), in a column at the right edge.
   const nButtons = toolsEl.querySelectorAll('button:not([hidden])').length;
@@ -926,14 +933,17 @@ function layoutDeck() {
   }
 
   if (view().layout === 'trackpad') {
-    // No keyboard: the trackpad fills the half, with the same margins.
+    // Pure full-surface trackpad: fills the entire bottom half edge-to-edge (no side shortcut buttons by default).
     const tp = $('#trackpad'), zone = $('#padzone');
-    // Room for the shortcut buttons on each side, when the phone is wide enough.
     const side = settings.padButtons && W >= 340 ? Math.min(66, W * 0.15) : 0;
-    const tw = aw - 2 * side, th = H - padTop - padBot;
+    const tpX = side ? padX + side : Math.max(4, Math.max(sal, sar) + 4);
+    const tpTop = side ? padTop : 5;
+    const tpBot = side ? padBot : Math.max(4, sab * 0.45);
+    const tw = side ? aw - 2 * side : W - 2 * tpX;
+    const th = H - tpTop - tpBot;
     Object.assign(zone.style, { left: '0px', top: '0px', width: `${W}px`, height: `${H}px` });
-    Object.assign(tp.style, { left: `${padX + side}px`, top: `${padTop}px`, width: `${tw}px`, height: `${th}px` });
-    if (side) placeSides(padX + side, padTop, tw, th, W); else hideSides();
+    Object.assign(tp.style, { left: `${tpX}px`, top: `${tpTop}px`, width: `${tw}px`, height: `${th}px` });
+    if (side) placeSides(tpX, tpTop, tw, th, W); else hideSides();
     for (const id of ['#speaker-l', '#speaker-r']) $(id).classList.remove('on');
     return;
   }
