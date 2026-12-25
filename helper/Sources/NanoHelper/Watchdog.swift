@@ -78,7 +78,14 @@ enum Watchdog {
     /// closed. Call before every deliberate exit.
     static func markCleanExit() {
         guard lifeline >= 0 else { return }
+        markCleanExit(for: getpid())
+    }
+
+    /// Marks another MacPocket helper PID as cleanly exiting so its watchdog won't respawn a copy
+    /// while a new instance replaces a wedged one.
+    static func markCleanExit(for pid: pid_t) {
+        guard pid > 1 else { return }
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        FileManager.default.createFile(atPath: marker.path, contents: nil)
+        FileManager.default.createFile(atPath: dir.appendingPathComponent("clean-exit-\(pid)").path, contents: nil)
     }
 }

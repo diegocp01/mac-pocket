@@ -57,8 +57,11 @@ final class Launcher: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         guard let c = child, c.isRunning else { return }
         c.terminate()
-        let deadline = Date().addingTimeInterval(1.5)
+        let deadline = Date().addingTimeInterval(3.0)
         while c.isRunning && Date() < deadline { usleep(20_000) }
+        if c.isRunning {
+            kill(c.processIdentifier, SIGKILL)
+        }
     }
 
     private func findHelper() -> URL? {

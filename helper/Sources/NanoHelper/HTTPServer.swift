@@ -18,6 +18,14 @@ final class HTTPServer {
     let allowedOrigin: (() -> [String])?
     var isLocalEntrance: Bool { tls != nil }
     private var listener: NWListener?
+    private var retryWork: DispatchWorkItem?
+    private var retryAttempts = 0
+    private var stopped = false
+    private var reportedFailure = false
+    /// Fast retries absorb transient relaunch/quit overlap before surfacing an error; slow retries
+    /// then keep checking in the background so MacPocket recovers automatically once the port frees.
+    private static let fastRetryDelays: [TimeInterval] = [0.4, 0.8, 1.2, 2.0]
+    private static let slowRetryDelay: TimeInterval = 5.0
 
     var onWebSocket: ((WebSocketConnection, [String: String]) -> Void)?
     var onState: ((Bool, String?) -> Void)?
@@ -75,6 +83,33 @@ final class HTTPServer {
     }
 
     func start() {
+        queue.async {
+            self.stopped = false
+            self.retryAttempts = 0
+            self.reportedFailure = false
+            self.retryWork?.cancel()
+            self.retryWork = nil
+            self.startListenerOnQueue()
+        }
+    }
+
+    /// Immediately retries binding the listening port (e.g., when the user clicks "Try Again").
+    func retryNow() {
+        queue.async {
+            guard !self.stopped else { return }
+            self.retryWork?.cancel()
+            self.retryWork = nil
+            self.retryAttempts = Self.fastRetryDelays.count
+            self.reportedFailure = false
+            self.startListenerOnQueue()
+        }
+    }
+
+    private func startListenerOnQueue() {
+        guard !stopped else { return }
+        listener?.stateUpdateHandler = nil
+        listener?.cancel()
+        listener = nil
         do {
             let tcp = NWProtocolTCP.Options()
             tcp.noDelay = true
@@ -99,15 +134,24 @@ final class HTTPServer {
             } else {
                 l = try NWListener(using: params, on: nwPort)
             }
-            l.stateUpdateHandler = { [weak self] state in
-                guard let self else { return }
+            l.stateUpdateHandler = { [weak self, weak l] state in
+                guard let self, let l, !self.stopped, self.listener === l else { return }
                 switch state {
                 case .ready:
-                    if !self.isLocalEntrance { Log.info("Listening on port \(self.port)\(self.localhostOnly ? " (this Mac only)" : "")") }
+                    let recovered = self.reportedFailure
+                    self.retryAttempts = 0
+                    self.reportedFailure = false
+                    self.retryWork?.cancel()
+                    self.retryWork = nil
+                    if !self.isLocalEntrance {
+                        Log.info("\(recovered ? "Recovered: listening" : "Listening") on port \(self.port)\(self.localhostOnly ? " (this Mac only)" : "")")
+                    }
                     self.onState?(true, nil)
                 case .failed(let e):
-                    Log.warn("Cannot listen on port \(self.port): \(e)")
-                    self.onState?(false, "Port \(self.port) is unavailable (\(e.localizedDescription)). Is another copy running?")
+                    l.stateUpdateHandler = nil
+                    l.cancel()
+                    self.listener = nil
+                    self.handleBindFailure(detail: "\(e)", localized: e.localizedDescription)
                 default:
                     break
                 }
@@ -125,14 +169,45 @@ final class HTTPServer {
             l.start(queue: queue)
             listener = l
         } catch {
-            Log.warn("Cannot listen on port \(port): \(error)")
-            onState?(false, "Port \(port) is unavailable: \(error.localizedDescription)")
+            handleBindFailure(detail: "\(error)", localized: error.localizedDescription)
         }
     }
 
-    func stop() {
+    private func handleBindFailure(detail: String, localized: String) {
+        guard !stopped else { return }
+        let delay: TimeInterval
+        if retryAttempts < Self.fastRetryDelays.count {
+            delay = Self.fastRetryDelays[retryAttempts]
+            if retryAttempts == 0 && !isLocalEntrance {
+                Log.info("Port \(port) is busy (\(detail)); retrying…")
+            }
+            retryAttempts += 1
+        } else {
+            delay = Self.slowRetryDelay
+            if !reportedFailure {
+                reportedFailure = true
+                Log.warn("Cannot listen on port \(port): \(detail)")
+                onState?(false, "Port \(port) is unavailable (\(localized)).")
+            }
+        }
+        retryWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in self?.startListenerOnQueue() }
+        retryWork = work
+        queue.asyncAfter(deadline: .now() + delay, execute: work)
+    }
+
+    /// Stops listening immediately when already running on `queue`.
+    func stopOnQueue() {
+        stopped = true
+        retryWork?.cancel()
+        retryWork = nil
+        listener?.stateUpdateHandler = nil
         listener?.cancel()
         listener = nil
+    }
+
+    func stop() {
+        queue.async { self.stopOnQueue() }
     }
 
     /// The names the main server answers to: this Mac itself, or its Tailscale name (Tailscale Serve

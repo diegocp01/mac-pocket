@@ -156,24 +156,36 @@ final class NanoCore {
         }
     }
 
+    private var shuttingDown = false
+
+    func retryServer() {
+        server.retryNow()
+    }
+
     func shutdown() {
+        guard !shuttingDown else { return }
+        shuttingDown = true
         injector.releaseAll()
         let done = DispatchSemaphore(value: 0)
         server.queue.async {
-            // "Going away" (not "kicked"): the phone keeps retrying and reconnects when we're back.
+            // Close the active phone session and stop listening on port 8890 immediately, before
+            // anything slower runs (Tailscale, capture), so a quick relaunch never hits EADDRINUSE.
             self.session?.ws.close(code: 1001)
             self.session = nil
+            self.server.stopOnQueue()
             done.signal()
         }
         _ = done.wait(timeout: .now() + 0.5)
+        sameNetwork.stop()
         source.stop()
         microphone.stop()
         speakers.mute(false)
         setAwake(false)
         if lockScreenID != 0 { IOPMAssertionRelease(lockScreenID) }
         nano.destroy()
-        // Nothing answers at the Mac's Tailscale address while the app isn't running.
-        if !localMode { tailscale.stopServing(port: port, wait: true) }
+        // Nothing answers at the Mac's Tailscale address while the app isn't running, bounded so
+        // quitting can never hang behind an in-flight Tailscale check.
+        if !localMode { tailscale.stopServing(port: port, wait: true, maxWait: 2.5) }
         builtinTailnet?.stop()
     }
 
