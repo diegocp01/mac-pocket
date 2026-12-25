@@ -159,6 +159,9 @@ final class Session {
     private var lastPB: CVPixelBuffer?        // the picture the phone has (or is getting)
     private var encoding = false              // a frame is in the encoder
     private var needKey = true                // next frame must be a key frame
+    private var videoFailures = 0             // encoder failures in a row (see videoFailed)
+    private static let maxVideoFailures = 3
+    private var retryVideoAt = Date.distantPast
     private var redo = false                  // the encoder skipped the last picture: encode it again
     private var sharpenLeft = 0               // re-encodes of a still picture, so it sharpens
     private var lastEncodeAt = Date.distantPast
@@ -593,6 +596,12 @@ final class Session {
             self.needKey = true
             self.forceFull = true
             self.reference = nil
+            self.videoFailures = 0
+            if !on, let latest { // JPEG: start from the picture on screen too
+                let f = FrameBuffer(width: CVPixelBufferGetWidth(latest), height: CVPixelBufferGetHeight(latest))
+                f.copy(from: latest)
+                self.reference = f
+            }
             self.outstanding.removeAll()
             self.pump()
         }
@@ -748,7 +757,7 @@ final class Session {
 
     /// encode queue: encode the newest picture, one at a time and within the in-flight budget.
     private func pumpVideo() {
-        guard !encoding else { return }
+        guard !encoding, Date() >= retryVideoAt else { return }
         pendingLock.lock()
         var fresh = hasPending ? pendingPB : nil
         pendingLock.unlock()
@@ -860,7 +869,7 @@ final class Session {
                 encoder = H264Encoder(width: w, height: h, bitrate: videoBitrate, fps: fps)
             }
             needKey = true
-            guard encoder != nil else { return }
+            guard encoder != nil else { return videoFailed() }
         }
         let key = needKey
         needKey = false
@@ -874,6 +883,7 @@ final class Session {
                 self.statEncode += Date().timeIntervalSince(t0)
                 switch result {
                 case .frame(let out) where !self.ended:
+                    self.videoFailures = 0
                     self.sendVideo(out, w, h)
                     self.noteDetail(detail, bytes: out.data.count)
                 case .skipped:
@@ -881,12 +891,30 @@ final class Session {
                     // picture again, unless the sharp frame (tried again) will show it anyway.
                     if key { self.needKey = true }
                     if detail == .sharp { self.soft = true; self.sharpDue = true } else if detail != .coarse { self.redo = true }
+                case .failed where !self.ended:
+                    return self.videoFailed()
                 default:
                     self.needKey = true
                 }
                 self.pump()
             }
         }
+    }
+
+    /// encode queue: the encoder broke (or can't be made). A broken one stays broken, so make a new one, after
+    /// a moment; when that keeps failing, JPEG tiles, which need no encoder.
+    private func videoFailed() {
+        encoder?.invalidate()
+        encoder = nil
+        needKey = true
+        videoFailures += 1
+        guard videoFailures < Session.maxVideoFailures else {
+            Log.warn("The video encoder failed \(videoFailures) times in a row: sending JPEG tiles instead")
+            return setVideo(false)
+        }
+        Log.warn("The video encoder failed: making a new one")
+        retryVideoAt = Date().addingTimeInterval(0.25 * Double(videoFailures))
+        encodeQueue.asyncAfter(deadline: .now() + 0.25 * Double(videoFailures) + 0.01) { [weak self] in self?.pump() }
     }
 
     /// encode queue: what a change cost through the relay, for the log (a few lines a minute).

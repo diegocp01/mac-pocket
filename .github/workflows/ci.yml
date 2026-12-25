@@ -1,0 +1,43 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the helper
+        run: swift build -c release --package-path helper
+      - name: Sign-in and pairing self-test
+        run: '"$(swift build -c release --package-path helper --show-bin-path)/NanoHelper" --selftest-auth'
+      - name: Build the launcher
+        run: swiftc -O -target arm64-apple-macos14.0 -o "$RUNNER_TEMP/launcher" launcher/main.swift
+      - name: Build the microphone driver
+        run: ./tools/make-driver.sh
+  web-and-scripts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Web app syntax
+        run: |
+          for f in web/js/*.js web/sw.js; do
+            cp "$f" "$RUNNER_TEMP/check.mjs"
+            node --check "$RUNNER_TEMP/check.mjs" || { echo "::error file=$f::syntax error"; exit 1; }
+          done
+      - name: Shell script syntax
+        run: for f in build.sh tools/*.sh; do bash -n "$f"; done
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: helper/tailnet/go.mod
+          cache-dependency-path: helper/tailnet/go.sum
+      - name: Built-in Tailscale
+        run: cd helper/tailnet && go vet . && go build -o /dev/null .

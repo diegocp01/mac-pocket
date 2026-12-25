@@ -7,9 +7,20 @@ import CGVirtualDisplayPrivate
 /// (and the Mac's own screens show the same desktop, letterboxed).
 ///
 /// Display changes use `.forAppOnly`, and the virtual display belongs to this process,
-/// so everything reverts by itself if the helper quits or crashes. Main thread only.
+/// so everything reverts by itself if the helper quits or crashes.
+///
+/// macOS can take many seconds over a display change (44 s once, 2026-12-24), so all of it happens on
+/// `queue`, never on the main thread. Only `displayID` and `isActive` may be read from elsewhere.
 final class NanoDisplay {
-    private var display: CGVirtualDisplay?
+    let queue = DispatchQueue(label: "nano.display", qos: .userInitiated)
+    private var display: CGVirtualDisplay? {
+        didSet {
+            let id = display?.displayID
+            idLock.lock(); _displayID = id; idLock.unlock()
+        }
+    }
+    private let idLock = NSLock()
+    private var _displayID: CGDirectDisplayID?
     private(set) var points: (w: Int, h: Int)?
     /// Refresh rate to ask for: 120 when the phone shows 120 frames a second (the iPhone app), else 60.
     var hz = 60
@@ -19,8 +30,16 @@ final class NanoDisplay {
     private(set) var createdAt = Date.distantPast
     private var serial: UInt32 = 1
 
-    var displayID: CGDirectDisplayID? { display?.displayID }
-    var isActive: Bool { display != nil }
+    /// Any thread.
+    var displayID: CGDirectDisplayID? { idLock.lock(); defer { idLock.unlock() }; return _displayID }
+    var isActive: Bool { displayID != nil }
+
+    /// Waits without freezing the app: a plain sleep on `queue` (which has no run loop to run), the run
+    /// loop on the main thread (--nano-selftest).
+    static func pause(_ seconds: TimeInterval) {
+        if Thread.isMainThread { RunLoop.current.run(until: Date().addingTimeInterval(seconds)) }
+        else { Thread.sleep(forTimeInterval: seconds) }
+    }
 
     /// Whether the display got its sharp 2× mode (otherwise everything looks half size).
     private(set) var isRetina = false
@@ -48,16 +67,24 @@ final class NanoDisplay {
         return list
     }
 
+    /// Whether `ensure` would replace the current display with a new one, rather than switch its mode.
+    func wouldReplace(width w: Int, height h: Int) -> Bool {
+        guard display != nil, let p = points else { return false }
+        return p.w != w || appliedHz != hz || !shapes.contains(h)
+    }
+
     /// Creates the display if needed and sets its size in points (rendered at 2×, Retina).
+    /// `attempts`: how often to ask for the Retina mode. Fewer while trying out sizes: one macOS doesn't
+    /// render sharp is refused every time.
     /// Returns the display ID, or nil if macOS refused.
-    func ensure(width w: Int, height h: Int) -> CGDirectDisplayID? {
+    func ensure(width w: Int, height h: Int, attempts: Int = 4) -> CGDirectDisplayID? {
         setupStarted = Date()
         stalled = false
         let heights = NanoDisplay.remember(width: w, height: h, hz: hz)
         // Replacing an existing display's modes often leaves it stuck in 1× mode (macOS refuses the Retina mode,
         // error 1001), but switching between modes it was made with works. So a shape it already offers is a mode
         // switch; another width, refresh rate or a new shape needs a fresh display, made with all known shapes.
-        if display != nil, let p = points, p.w != w || appliedHz != hz || !shapes.contains(h) {
+        if wouldReplace(width: w, height: h) {
             stopMirroring()
             display = nil
             points = nil
@@ -131,7 +158,7 @@ final class NanoDisplay {
             stopMirroring()
             let switching = points != nil
             points = (w, h)
-            isRetina = selectRetinaMode(v.displayID, w, h)
+            isRetina = selectRetinaMode(v.displayID, w, h, attempts: attempts)
             Log.info("Duo display \(switching ? "switched" : "set") to \(w)×\(h) pt at \(appliedRate) Hz")
         }
         return v.displayID
@@ -155,19 +182,19 @@ final class NanoDisplay {
 
     /// Prefers the HiDPI ("looks like w×h", 2× pixels) mode over the 1× one.
     @discardableResult
-    private func selectRetinaMode(_ id: CGDirectDisplayID, _ w: Int, _ h: Int) -> Bool {
+    private func selectRetinaMode(_ id: CGDirectDisplayID, _ w: Int, _ h: Int, attempts: Int) -> Bool {
         let opts = [kCGDisplayShowDuplicateLowResolutionModes: kCFBooleanTrue] as CFDictionary
         for _ in 0..<20 {
             let modes = (CGDisplayCopyAllDisplayModes(id, opts) as? [CGDisplayMode]) ?? []
             // macOS only offers a Retina variant above a minimum size; below it there's nothing to pick.
             if !modes.isEmpty, !modes.contains(where: { $0.width == w * 2 || $0.width == w }) {
-                RunLoop.current.run(until: Date().addingTimeInterval(0.05))
+                NanoDisplay.pause(0.05)
                 continue
             }
             if let m = modes.first(where: { $0.width == w && $0.height == h && $0.pixelWidth == w * 2 }) {
                 if let cur = CGDisplayCopyDisplayMode(id), cur.width == m.width, cur.pixelWidth == m.pixelWidth { return true }
                 // Right after new modes are applied the switch is sometimes refused: retry a few times.
-                for attempt in 1...4 {
+                for attempt in 1...max(1, attempts) {
                     var cfg: CGDisplayConfigRef?
                     guard CGBeginDisplayConfiguration(&cfg) == .success else { return false }
                     CGConfigureDisplayWithDisplayMode(cfg, id, m, nil)
@@ -176,7 +203,7 @@ final class NanoDisplay {
                     Log.warn("Couldn't switch the Duo display mode (\(r.rawValue)), attempt \(attempt)")
                     // Each refused switch can hang for 10 s: stop once setting up has taken over 5 s.
                     if checkStalled() { return false }
-                    RunLoop.current.run(until: Date().addingTimeInterval(0.25))
+                    if attempt < attempts { NanoDisplay.pause(0.25) }
                 }
                 return false
             }
@@ -185,7 +212,7 @@ final class NanoDisplay {
                 return false
             }
             // The new modes can take a moment to show up.
-            RunLoop.current.run(until: Date().addingTimeInterval(0.05))
+            NanoDisplay.pause(0.05)
         }
         Log.warn("No \(w)×\(h) mode on the Duo display")
         return false
@@ -268,7 +295,7 @@ final class NanoDisplay {
         points = nil
         if gently && wasMirrored {
             Log.info("Duo display: Mac's screens back to their own; removing it in 2 s")
-            DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+            queue.asyncAfter(deadline: .now() + 2) {
                 withExtendedLifetime(held) {}
                 Log.info("Duo display removed")
             }

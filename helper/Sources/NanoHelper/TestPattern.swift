@@ -70,6 +70,8 @@ final class TestPatternSource: FrameSource {
         }
     }
 
+    func stopAndWait(timeout: TimeInterval) { stop() }
+
     private func configure(_ w: Int, _ h: Int) {
         guard w != width || h != height else { return }
         width = w

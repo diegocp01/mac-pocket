@@ -40,7 +40,8 @@ enum Log {
         queue.async {
             print("[\(t)] \(mark) \(s)")
             if let file {
-                file.write(Data("\(stamp.string(from: now)) \(mark) \(s)\n".utf8))
+                // Not write(_:): with the disk full that raises an exception Swift can't catch.
+                try? file.write(contentsOf: Data("\(stamp.string(from: now)) \(mark) \(s)\n".utf8))
             }
         }
     }

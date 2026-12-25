@@ -45,11 +45,11 @@ final class NanoCore {
     private var statTicks = 0                // net queue
     private var lastCaptured = 0
     private var lastSeen: [String: Date] = [:]  // net queue: device → when its last session ended
-    let nano = NanoDisplay()                 // main thread
+    let nano = NanoDisplay()                 // display queue (nano.queue), never the main thread
     let clipboard = ClipboardSync()          // main thread
     private var nanoTeardown: DispatchWorkItem?  // main thread
     /// When macOS last stalled setting up the Duo display: it's left alone for a while after that.
-    private var nanoStalledAt = Date.distantPast  // main thread
+    private var nanoStalledAt = Date.distantPast  // display queue
     private var nanoRemade = false                // net queue: the Duo display was just made again after it couldn't be captured
     /// The phone in control is in Remote mode: the pointer roams the whole desktop (main thread).
     private var remoteMode = false
@@ -146,12 +146,12 @@ final class NanoCore {
         // Resolution changes, displays plugged in, mirroring kicking in: keep geometry current.
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification,
                                                object: nil, queue: nil) { [weak self] _ in
-            guard let self else { return }
-            self.server.queue.async {
-                DispatchQueue.main.sync {
-                    self.source.refreshInfo()
-                    self.updatePointerArea()
-                }
+            // Straight on the main thread: by way of the network queue, that queue (the phone's touches and
+            // acks) stood still for as long as the main thread was busy.
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.source.refreshInfo()
+                self.updatePointerArea()
             }
         }
     }
@@ -182,7 +182,14 @@ final class NanoCore {
         speakers.mute(false)
         setAwake(false)
         if lockScreenID != 0 { IOPMAssertionRelease(lockScreenID) }
-        nano.destroy()
+        // Bounded: with macOS stuck in a display change, quitting still works (the Duo display belongs to
+        // this process, so it goes with it).
+        let restored = DispatchSemaphore(value: 0)
+        nano.queue.async { [nano] in
+            nano.destroy()
+            restored.signal()
+        }
+        if restored.wait(timeout: .now() + 1) == .timedOut { Log.warn("macOS is slow to remove the Duo display: quitting anyway") }
         // Nothing answers at the Mac's Tailscale address while the app isn't running, bounded so
         // quitting can never hang behind an in-flight Tailscale check.
         if !localMode { tailscale.stopServing(port: port, wait: true, maxWait: 2.5) }
@@ -490,6 +497,7 @@ final class NanoCore {
         pending.removeValue(forKey: ObjectIdentifier(s))
         guard session === s else { return }
         session = nil
+        setPhoneHere(false)
         DispatchQueue.main.async { self.clipboard.enabled = false }
         s.pointerEcho.stop()
         setSink(nil)
@@ -526,8 +534,8 @@ final class NanoCore {
     /// `reshape`: the phone picked a desktop size (or this is the first hello), so the Duo display
     /// may change shape. Rotation and quality changes never reshape it.
     ///
-    /// Waking the screens and setting up the Duo display take up to seconds on the main thread. That happens on
-    /// the display queue, so this (network) queue keeps handling the phone's input, acks and pings meanwhile;
+    /// Waking the screens and setting up the Duo display can take seconds. That happens on the display
+    /// queue, so the main thread and this (network) queue keep going, with the phone's input, acks and pings;
     /// before, they waited, and the late acks read as a slow network and cut the quality. net queue
     func startStreaming(for s: Session, reshape: Bool = true) {
         guard s.isAuthed else { return }
@@ -560,6 +568,7 @@ final class NanoCore {
             }
         }
         requestLock.lock()
+        phoneHere = true
         latestRequest += 1
         let req = StreamRequest(id: latestRequest, reshape: reshape, nanoOn: s.nanoOn, nanoSize: s.nanoSize,
                                 nanoPts: nanoPoints(for: s), fps: s.streamFPS, unlocked: NanoCore.unlockedForSure(),
@@ -573,14 +582,61 @@ final class NanoCore {
             let newest = self.latestRequest == req.id
             self.requestLock.unlock()
             guard newest else { return }
-            let r = self.prepareDisplays(req)
+            let r = self.prepareDisplays(req, for: s)
             self.server.queue.async { self.finishStreaming(for: s, req, r) }
+            // The phone left while this ran: its teardown may have found no Duo display to take down yet.
+            if !self.isPhoneHere { DispatchQueue.main.async { if !self.isPhoneHere { self.scheduleNanoTeardown() } } }
         }
     }
 
-    private let displayQueue = DispatchQueue(label: "nano.display", qos: .userInitiated)
+    private var displayQueue: DispatchQueue { nano.queue }
     private let requestLock = NSLock()
     private var latestRequest = 0   // requestLock
+    private var phoneHere = false   // requestLock: a phone is in control (so its Duo display stays)
+    private var setupStep = 0       // requestLock: see watchSetup
+    private var gaveUp = false      // requestLock
+
+    private var isPhoneHere: Bool { requestLock.lock(); defer { requestLock.unlock() }; return phoneHere }
+    private func setPhoneHere(_ on: Bool) { requestLock.lock(); phoneHere = on; requestLock.unlock() }
+
+    /// A display change can't be cancelled once macOS has it, and it can hang (44 s once, 2026-12-24). If the
+    /// step starting now isn't done in `setupLimit`, the phone gets the Mac's own screen meanwhile; the Duo
+    /// display is taken down when macOS lets go (prepareDisplays). display queue
+    private static let setupLimit: TimeInterval = 6
+    private func watchSetup(_ req: StreamRequest, for s: Session) {
+        requestLock.lock()
+        setupStep += 1
+        let step = setupStep
+        requestLock.unlock()
+        server.queue.asyncAfter(deadline: .now() + NanoCore.setupLimit) { [weak self, weak s] in
+            guard let self else { return }
+            self.requestLock.lock()
+            let stuck = self.setupStep == step
+            if stuck { self.gaveUp = true }
+            self.requestLock.unlock()
+            guard stuck else { return }
+            Log.warn("macOS is stuck setting up the Duo display: showing the Mac's own screen meanwhile")
+            DispatchQueue.main.async {
+                self.source.targetDisplayID = nil
+                self.source.refreshInfo()
+                self.updatePointerArea()
+                self.server.queue.async {
+                    guard let s else { return }
+                    var r = DisplayResult()
+                    r.nanoFailed = true
+                    self.finishStreaming(for: s, req, r)
+                }
+            }
+        }
+    }
+
+    /// display queue: the setup is over. True if it took so long that the phone was given the Mac's own screen.
+    private func endSetup() -> Bool {
+        requestLock.lock(); defer { requestLock.unlock() }
+        setupStep += 1
+        defer { gaveUp = false }
+        return gaveUp
+    }
 
     /// What a start asks for, read on the network queue (the session's fields belong to it).
     private struct StreamRequest {
@@ -599,10 +655,11 @@ final class NanoCore {
         var lidStalled = false
         var nanoFailed = false
         var waitForUnlock = false
+        var onDuo = false         // the phone gets the Duo display
     }
 
     /// display queue: wake the screens and set up (or take down) the Duo display.
-    private func prepareDisplays(_ req: StreamRequest) -> DisplayResult {
+    private func prepareDisplays(_ req: StreamRequest, for s: Session) -> DisplayResult {
         var r = DisplayResult()
         // A sleeping screen can't be captured (it shows up as "no display"): wake it, like touching the trackpad.
         if !NanoCore.lidClosed() {
@@ -618,7 +675,7 @@ final class NanoCore {
         // No Screen Recording permission yet: don't reshape the Mac's screen for nothing.
         // With the lid closed the Duo display is the only screen there is: try it again after 2 minutes
         // (each refused attempt freezes things for 10-20 s and drops the connection).
-        let sinceStall = DispatchQueue.main.sync { Date().timeIntervalSince(self.nanoStalledAt) }
+        let sinceStall = Date().timeIntervalSince(nanoStalledAt)
         r.lidStalled = NanoCore.lidClosed() && sinceStall < 120
         // Lid open: after the Duo display couldn't be captured, the Mac's own screen for a minute and a
         // half, unless the phone asks for a new shape (a layout or size change): then try again now.
@@ -627,7 +684,7 @@ final class NanoCore {
         let wantNano = req.nanoOn && !req.remote && permissions().screen && !stalled
         var nanoPts = req.nanoPts
         // Keep the Duo display's shape unless the phone asked for a new one (a layout, size or orientation).
-        if !req.reshape, let cur = DispatchQueue.main.sync(execute: { self.nano.points }) {
+        if !req.reshape, let cur = nano.points {
             nanoPts = cur
         }
         let fps = req.fps
@@ -643,73 +700,95 @@ final class NanoCore {
         DispatchQueue.main.sync {
             self.nanoTeardown?.cancel()
             self.nanoTeardown = nil
-            // A Duo display left from an earlier session that fell asleep (or went away) never wakes up,
-            // and the Mac's own screens mirroring it stay black: replace it with a fresh one.
-            // Not one made in the last minute, and only if it stays asleep for 3 s: right after the Mac's
-            // screens start mirroring it, it can look asleep for a moment, and replacing it then left the
-            // phone black and hung WindowServer (2026-11-27, with an external screen attached).
-            if wantNano, !waitForUnlock, let old = self.nano.displayID,
-               CGDisplayIsOnline(old) == 0
-                || (Date().timeIntervalSince(self.nano.createdAt) > 60 && NanoCore.staysAsleep(old, for: 3)) {
-                Log.info("The Duo display left from before is asleep: replacing it")
-                self.nano.destroy(gently: true)
-            }
-            if waitForUnlock {
-                self.source.targetDisplayID = nil
-            } else if wantNano {
-                if let tp = self.source as? TestPatternSource {
-                    tp.nanoSize = CGSize(width: nanoPts.w, height: nanoPts.h)
-                    tp.targetDisplayID = 1
-                } else if var id = { self.nano.hz = fps; return self.nano.ensure(width: nanoPts.w, height: nanoPts.h) }() {
-                    // macOS refuses Retina mode below some size: step up 10% until it accepts.
-                    var tries = 0
-                    let stepped = !self.nano.isRetina
-                    while !self.nano.isRetina, tries < 10, let next = self.nano.ensure(width: (nanoPts.w * 106 / 100) & ~1,
-                                                                                        height: (nanoPts.h * 106 / 100) & ~1) {
-                        nanoPts = (nanoPts.w * 106 / 100 & ~1, nanoPts.h * 106 / 100 & ~1)
-                        id = next
-                        tries += 1
-                        Log.info("Duo display: trying \(nanoPts.w)×\(nanoPts.h) for Retina mode")
-                    }
-                    if stepped && self.nano.isRetina {
-                        UserDefaults.standard.set(nanoPts.w, forKey: "nanoMinRetinaWidth")
-                        Log.info("Smallest sharp Duo display: \(nanoPts.w) pt wide (remembered)")
-                    }
-                    self.nano.mirrorAllDisplays()
-                    if lidClosed { self.nano.makeMain() }
-                    self.source.targetDisplayID = id
-                    // macOS struggling to set it up (mode switches timing out, the window server
-                    // freezing): don't push on, show the Mac's own screen for the next 10 minutes.
-                    if self.nano.stalled && lidClosed {
-                        Log.warn("macOS refuses display changes with the lid closed (its screen is switched off)")
-                        self.nanoStalledAt = Date()
-                    } else if self.nano.stalled {
-                        Log.warn("macOS was slow to set up the Duo display: showing the Mac's own screen instead")
-                        self.nanoStalledAt = Date()
-                        self.nano.destroy()
-                        nanoFailed = true
-                        self.source.targetDisplayID = nil
-                    }
-                } else {
+        }
+        // The display work itself: here, not on the main thread, which it would freeze (the window, the menu,
+        // quitting) for as long as macOS takes.
+        var target: CGDirectDisplayID?
+        // A Duo display left from an earlier session that fell asleep (or went away) never wakes up,
+        // and the Mac's own screens mirroring it stay black: replace it with a fresh one.
+        // Not one made in the last minute, and only if it stays asleep for 3 s: right after the Mac's
+        // screens start mirroring it, it can look asleep for a moment, and replacing it then left the
+        // phone black and hung WindowServer (2026-11-27, with an external screen attached).
+        if wantNano, !waitForUnlock, let old = nano.displayID,
+           CGDisplayIsOnline(old) == 0
+            || (Date().timeIntervalSince(nano.createdAt) > 60 && NanoCore.staysAsleep(old, for: 3)) {
+            Log.info("The Duo display left from before is asleep: replacing it")
+            source.stopAndWait(timeout: 1)
+            nano.destroy(gently: true)
+        }
+        if waitForUnlock {
+            // The Mac's own screen for now.
+        } else if wantNano, let tp = source as? TestPatternSource {
+            DispatchQueue.main.sync { tp.nanoSize = CGSize(width: nanoPts.w, height: nanoPts.h) }
+            target = 1
+        } else if wantNano {
+            nano.hz = fps
+            // Replacing a display while it's being captured ends the capture with an error, and it took a
+            // second to start over: stop it first.
+            if nano.wouldReplace(width: nanoPts.w, height: nanoPts.h) { source.stopAndWait(timeout: 1) }
+            // (With the lid closed there's no other screen to show meanwhile.)
+            if !lidClosed { watchSetup(req, for: s) }
+            if var id = nano.ensure(width: nanoPts.w, height: nanoPts.h) {
+                // macOS refuses Retina mode below some size: step up 6% until it accepts.
+                var tries = 0
+                let stepped = !nano.isRetina
+                while !nano.isRetina, !nano.stalled, tries < 10 {
+                    if !lidClosed { watchSetup(req, for: s) }
+                    let w = (nanoPts.w * 106 / 100) & ~1, h = (nanoPts.h * 106 / 100) & ~1
+                    guard let next = nano.ensure(width: w, height: h, attempts: 2) else { break }
+                    nanoPts = (w, h)
+                    id = next
+                    tries += 1
+                    Log.info("Duo display: trying \(nanoPts.w)×\(nanoPts.h) for Retina mode")
+                }
+                if stepped && nano.isRetina {
+                    UserDefaults.standard.set(nanoPts.w, forKey: "nanoMinRetinaWidth")
+                    Log.info("Smallest sharp Duo display: \(nanoPts.w) pt wide (remembered)")
+                }
+                // Already in trouble: another display change would only hang too.
+                if !nano.stalled || lidClosed { nano.mirrorAllDisplays() }
+                if lidClosed { nano.makeMain() }
+                target = id
+                // macOS struggling to set it up (mode switches timing out, the window server
+                // freezing): don't push on, show the Mac's own screen for a while.
+                if nano.stalled && lidClosed {
+                    Log.warn("macOS refuses display changes with the lid closed (its screen is switched off)")
+                    nanoStalledAt = Date()
+                } else if nano.stalled {
+                    Log.warn("macOS was slow to set up the Duo display: showing the Mac's own screen instead")
                     nanoFailed = true
-                    self.source.targetDisplayID = nil
                 }
             } else {
-                self.source.targetDisplayID = nil
-                // In two steps, like when the phone goes: the Mac's screens off it first (see destroy).
-                self.nano.destroy(gently: true)
+                nanoFailed = true
             }
+            // Given up on meanwhile: the phone has been told, and shows the Mac's own screen already.
+            let late = endSetup()
+            if late || (nanoFailed && nano.isActive) {
+                nanoStalledAt = Date()
+                source.stopAndWait(timeout: 1)
+                nano.destroy()
+                target = nil
+            }
+            if late { nanoFailed = false }
+        } else {
+            // In two steps, like when the phone goes: the Mac's screens off it first (see destroy).
+            if nano.isActive { source.stopAndWait(timeout: 1) }
+            nano.destroy(gently: true)
+        }
+        DispatchQueue.main.sync {
+            self.source.targetDisplayID = target
             self.source.refreshInfo()
             self.remoteMode = req.remote
             self.updatePointerArea()
             self.keymap = Keymap.current()
             self.installKeymap(self.keymap)
             self.displays = self.options.testPattern ? [self.source.info] : DisplayInfo.all()
-            self.model.nanoInfo = self.source.targetDisplayID == nil ? ""
+            self.model.nanoInfo = target == nil ? ""
                 : "Duo display \(nanoPts.w) × \(nanoPts.h) — this Mac's screen mirrors it"
         }
         r.nanoFailed = nanoFailed
         r.waitForUnlock = waitForUnlock
+        r.onDuo = target != nil && nano.isActive
         return r
     }
 
@@ -759,7 +838,7 @@ final class NanoCore {
         }
         let startedAt = Date()
         captureStartedAt = startedAt
-        let onDuo = DispatchQueue.main.sync { source.targetDisplayID != nil && nano.isActive }
+        let onDuo = r.onDuo
         source.start(width: size.w, height: size.h, fps: options.testPattern ? 30 : s.streamFPS) { [weak self, weak s] err in
             guard let self, let s else { return }
             guard let err else {
@@ -774,10 +853,7 @@ final class NanoCore {
                 if onDuo, !NanoCore.lidClosed(), !self.nanoRemade, case NanoError.noDisplay = err {
                     Log.warn("The Duo display can't be captured yet: making it again")
                     self.nanoRemade = true
-                    DispatchQueue.main.sync {
-                        self.nano.destroy()
-                        self.source.targetDisplayID = nil
-                    }
+                    self.dropNano(stalled: false) // the start below waits its turn behind it
                     self.startStreaming(for: s)
                     return
                 }
@@ -786,11 +862,7 @@ final class NanoCore {
                 if onDuo, !NanoCore.lidClosed(), case NanoError.noDisplay = err {
                     self.nanoRemade = false
                     Log.warn("The Duo display can't be captured: showing the Mac's own screen instead")
-                    DispatchQueue.main.sync {
-                        self.nanoStalledAt = Date()
-                        self.nano.destroy()
-                        self.source.targetDisplayID = nil
-                    }
+                    self.dropNano(stalled: true)
                     self.startStreaming(for: s, reshape: false)
                     s.send(["t": "notice", "level": "info", "code": "nano-unavailable",
                             "msg": "The Duo display couldn't be created on this Mac; showing the Mac's screen instead."])
@@ -800,6 +872,15 @@ final class NanoCore {
             }
         }
         DispatchQueue.main.async { self.setAwake(self.config.keepAwake) }
+    }
+
+    /// Takes the Duo display away on the display queue (any thread).
+    private func dropNano(stalled: Bool) {
+        displayQueue.async {
+            if stalled { self.nanoStalledAt = Date() }
+            self.nano.destroy()
+            DispatchQueue.main.sync { self.source.targetDisplayID = nil }
+        }
     }
 
     /// Whether Tailscale carries the session peer to peer or through a relay can change while it runs
@@ -925,7 +1006,10 @@ final class NanoCore {
         let aspect = s.box.height > 0 ? s.box.width / s.box.height : 1.4
         // Larger text = the smallest desktop macOS still renders sharp (found and remembered on first
         // use); Default and More space are a bit roomier.
-        let smallest = max(540, Double(UserDefaults.standard.integer(forKey: "nanoMinRetinaWidth")))
+        // Until then, a width known to work: from 540, every size below about 800 was refused first, which
+        // made the very first connection take 9 s (2026-12-24).
+        let known = UserDefaults.standard.integer(forKey: "nanoMinRetinaWidth")
+        let smallest = known > 0 ? max(540, Double(known)) : 804
         let width: Double
         switch size ?? s.nanoSize {
         case "large": width = smallest
@@ -972,11 +1056,13 @@ final class NanoCore {
                 return
             }
             self.teardownWaiting = false
-            self.nano.destroy(gently: true)
-            self.source.targetDisplayID = nil
-            self.model.nanoInfo = ""
-            self.server.queue.async {
-                DispatchQueue.main.sync {
+            self.displayQueue.async {
+                // A phone came back meanwhile: the Duo display is its again.
+                guard !self.isPhoneHere else { return }
+                self.nano.destroy(gently: true)
+                DispatchQueue.main.async {
+                    self.source.targetDisplayID = nil
+                    self.model.nanoInfo = ""
                     self.source.refreshInfo()
                     self.updatePointerArea()
                 }
@@ -1041,11 +1127,11 @@ final class NanoCore {
     /// The phone picked another display to show/control.
     func switchDisplay(_ s: Session, index: Int) {
         guard session === s, !options.testPattern else { return }
-        let count = DispatchQueue.main.sync { DisplayInfo.activeDisplays().count }
+        let count = DisplayInfo.activeDisplays().count
         guard index >= 0, index < count else { return }
         Log.info("Switching to display \(index)")
         source.stop()
-        DispatchQueue.main.sync { self.source.displayIndex = index }
+        DispatchQueue.main.async { self.source.displayIndex = index } // before the start below reads it there
         s.refresh()
         startStreaming(for: s)
     }
@@ -1086,12 +1172,12 @@ final class NanoCore {
         }
     }
 
-    /// main thread. True if `id` is still asleep after `seconds` (the run loop keeps going meanwhile).
+    /// display queue. True if `id` is still asleep after `seconds`.
     static func staysAsleep(_ id: CGDirectDisplayID, for seconds: TimeInterval) -> Bool {
         let deadline = Date().addingTimeInterval(seconds)
         while CGDisplayIsAsleep(id) != 0 {
             if Date() >= deadline { return true }
-            RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+            NanoDisplay.pause(0.1)
         }
         return false
     }
@@ -1115,7 +1201,7 @@ final class NanoCore {
                 self.captureRestarts.append(Date())
                 // Often just the displays settling after the Mac's screens started mirroring the Duo
                 // display: give them a second before capturing again.
-                Log.info("The screen went to sleep: waking it and capturing again in 1 s")
+                Log.info("The captured screen went away (asleep, or the displays settling): capturing again in 1 s")
                 self.server.queue.asyncAfter(deadline: .now() + 1) {
                     guard let s2 = self.session, s2 === s else { return }
                     self.startStreaming(for: s, reshape: false)
@@ -1176,7 +1262,9 @@ final class NanoCore {
             let screens = DisplayInfo.activeDisplays().map { CGDisplayBounds($0) }.filter { $0.width > 0 }
             if !screens.isEmpty { injector.setDesktop(screens); return }
         }
-        injector.bounds = source.info.bounds
+        // (A display just replaced has no size for a moment: keep the last one.)
+        let b = source.info.bounds
+        if b.width > 0 && b.height > 0 { injector.bounds = b }
     }
 
     private func configMessage(for s: Session, size: (w: Int, h: Int)) -> [String: Any] {
