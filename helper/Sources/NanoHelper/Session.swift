@@ -162,6 +162,9 @@ final class Session {
     private var videoFailures = 0             // encoder failures in a row (see videoFailed)
     private static let maxVideoFailures = 3
     private var retryVideoAt = Date.distantPast
+    private var videoRetries = 0              // times video was tried again after falling back to JPEG
+    private var videoChoice = 0               // pendingLock: goes up when the phone picks video or JPEG
+    private lazy var simulatedFailures = core.options.simulate.contains("encoder-failure") ? Session.maxVideoFailures : 0
     private var redo = false                  // the encoder skipped the last picture: encode it again
     private var sharpenLeft = 0               // re-encodes of a still picture, so it sharpens
     private var lastEncodeAt = Date.distantPast
@@ -405,9 +408,10 @@ final class Session {
             Log.info("📱 \(clientName): \(remote ? "Remote mode (trackpad and keyboard only)" : "screen on the phone again")")
             core.startStreaming(for: self)
         case "nano":
+            let before = (nanoOn, nanoSize)
             readNano(m)
             readBox(m["box"])
-            core.startStreaming(for: self)
+            core.startStreaming(for: self, picked: before != (nanoOn, nanoSize))
         case "resize":
             readBox(m["box"])
             core.reconfigure(self)
@@ -579,6 +583,14 @@ final class Session {
 
     /// The phone can decode H.264 (or stopped wanting it): switch how frames are sent.
     func setVideo(_ on: Bool) {
+        pendingLock.lock()
+        videoChoice += 1
+        pendingLock.unlock()
+        encodeQueue.async { self.videoRetries = 0 }
+        switchVideo(on)
+    }
+
+    private func switchVideo(_ on: Bool) {
         pendingLock.lock()
         let changed = videoMode != on
         videoMode = on
@@ -869,6 +881,10 @@ final class Session {
                 encoder = H264Encoder(width: w, height: h, bitrate: videoBitrate, fps: fps)
             }
             needKey = true
+            if simulatedFailures > 0 {
+                simulatedFailures -= 1
+                return videoFailed()
+            }
             guard encoder != nil else { return videoFailed() }
         }
         let key = needKey
@@ -910,7 +926,22 @@ final class Session {
         videoFailures += 1
         guard videoFailures < Session.maxVideoFailures else {
             Log.warn("The video encoder failed \(videoFailures) times in a row: sending JPEG tiles instead")
-            return setVideo(false)
+            switchVideo(false)
+            // What broke it (sleep, a graphics reset) usually passes: try again after 1, 2 and 4 minutes,
+            // unless the phone picks something else meanwhile.
+            guard videoRetries < 3 else { return }
+            let minutes = Double(1 << videoRetries)
+            videoRetries += 1
+            pendingLock.lock(); let choice = videoChoice; pendingLock.unlock()
+            let delay = core.options.simulate.contains("encoder-failure") ? 3 : minutes * 60
+            encodeQueue.asyncAfter(deadline: .now() + delay) { [weak self] in
+                guard let self, !self.ended else { return }
+                self.pendingLock.lock(); let same = self.videoChoice == choice; self.pendingLock.unlock()
+                guard same else { return }
+                Log.info("Trying video again")
+                self.switchVideo(true)
+            }
+            return
         }
         Log.warn("The video encoder failed: making a new one")
         retryVideoAt = Date().addingTimeInterval(0.25 * Double(videoFailures))

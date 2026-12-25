@@ -47,6 +47,7 @@ final class NanoDisplay {
     /// macOS took too long over the last setup: a sign the window server is in trouble.
     private(set) var stalled = false
     private var setupStarted = Date()
+    private var settling: TimeInterval = 0      // our own waiting since then: not macOS being slow
 
     /// The heights this display offers for its width: every shape the phone has asked for (upright, sideways,
     /// folded…), so turning or folding it is a mode switch (0.4 s, capture carries on) instead of a new display
@@ -79,18 +80,18 @@ final class NanoDisplay {
     /// Returns the display ID, or nil if macOS refused.
     func ensure(width w: Int, height h: Int, attempts: Int = 4) -> CGDirectDisplayID? {
         setupStarted = Date()
+        settling = 0
         stalled = false
         let heights = NanoDisplay.remember(width: w, height: h, hz: hz)
         // Replacing an existing display's modes often leaves it stuck in 1× mode (macOS refuses the Retina mode,
         // error 1001), but switching between modes it was made with works. So a shape it already offers is a mode
         // switch; another width, refresh rate or a new shape needs a fresh display, made with all known shapes.
         if wouldReplace(width: w, height: h) {
-            stopMirroring()
-            display = nil
-            points = nil
+            retire()
             serial = serial % 4 + 1 // the old one may linger a moment: don't collide with it
         }
         if display == nil {
+            finishRetiring(settle: 1)
             let d = CGVirtualDisplayDescriptor()
             d.setDispatchQueue(DispatchQueue.main)
             d.name = "MacPocket"
@@ -220,8 +221,14 @@ final class NanoDisplay {
 
     /// Makes every other screen of the Mac (built-in and external) mirror the Duo display: one desktop,
     /// in the phone's shape, the same on all of them, and no part of it the phone can't reach.
-    func mirrorAllDisplays() {
-        guard let v = display, mirrored.isEmpty else { return }
+    /// False if the Duo display isn't ready for it: asking anyway is what can hang macOS.
+    @discardableResult
+    func mirrorAllDisplays() -> Bool {
+        guard let v = display, mirrored.isEmpty else { return true }
+        if !NanoCore.lidClosed(), !waitUntilReady(v.displayID, timeout: 2) {
+            Log.warn("The Duo display isn't awake yet: not mirroring to it")
+            return false
+        }
         var ids = [CGDirectDisplayID](repeating: 0, count: 16)
         var count: UInt32 = 0
         CGGetOnlineDisplayList(16, &ids, &count)
@@ -236,9 +243,9 @@ final class NanoDisplay {
             $0 != v.displayID && CGDisplayMirrorsDisplay($0) == kCGNullDirectDisplay
                 && CGDisplayIsAsleep($0) == 0 && !(lidClosed && CGDisplayIsBuiltin($0) != 0)
         }
-        guard !targets.isEmpty else { return }
+        guard !targets.isEmpty else { return true }
         var cfg: CGDisplayConfigRef?
-        guard CGBeginDisplayConfiguration(&cfg) == .success else { return }
+        guard CGBeginDisplayConfiguration(&cfg) == .success else { return true }
         for t in targets { CGConfigureDisplayMirrorOfDisplay(cfg, t, v.displayID) }
         let r = CGCompleteDisplayConfiguration(cfg, .forAppOnly)
         checkStalled()
@@ -246,8 +253,20 @@ final class NanoDisplay {
             mirrored = Array(targets)
             Log.info("Display\(targets.count > 1 ? "s" : "") \(targets.map(String.init).joined(separator: ", ")) now mirror the Duo display")
         } else {
+            // -308: the window server itself died (macOS then logs the user out).
             Log.warn("Couldn't mirror the Mac's screens to the Duo display (\(r.rawValue))")
         }
+        return true
+    }
+
+    /// Online, in use and awake: true as soon as it is.
+    private func waitUntilReady(_ id: CGDirectDisplayID, timeout: TimeInterval) -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        while CGDisplayIsOnline(id) == 0 || CGDisplayIsActive(id) == 0 || CGDisplayIsAsleep(id) != 0 {
+            if Date() >= deadline { return false }
+            NanoDisplay.pause(0.05)
+        }
+        return true
     }
 
     /// With the lid closed the built-in screen can't mirror anything, and the lock screen and menu bar
@@ -269,7 +288,7 @@ final class NanoDisplay {
     /// Setting up has taken over 5 s since `ensure` began.
     @discardableResult
     private func checkStalled() -> Bool {
-        if Date().timeIntervalSince(setupStarted) > 5 { stalled = true }
+        if Date().timeIntervalSince(setupStarted) - settling > 5 { stalled = true }
         return stalled
     }
 
@@ -284,24 +303,48 @@ final class NanoDisplay {
     }
 
     /// Back to normal: stop mirroring and remove the virtual display.
-    /// `gently`: when the phone has gone. The Mac's screens stop mirroring first, and the display
-    /// itself goes 2 seconds later, once macOS has settled. Doing both at once, with the screens
-    /// mirroring it, hung WindowServer (2026-11-20, -24, -27: black screens, forced logout).
+    /// Always in two steps: the Mac's screens stop mirroring first, and the display itself goes once macOS has
+    /// settled. Doing both at once hung WindowServer (2026-11-20, -24, -27: black screens, forced logout).
+    /// `gently`: it goes 2 seconds later, without waiting for it here. Otherwise it's gone on return.
     func destroy(gently: Bool = false) {
-        guard let held = display else { return }
+        guard display != nil else { return }
         let wasMirrored = !mirrored.isEmpty
-        stopMirroring()
-        display = nil // releasing it removes the display
-        points = nil
+        retire()
         if gently && wasMirrored {
             Log.info("Duo display: Mac's screens back to their own; removing it in 2 s")
-            queue.asyncAfter(deadline: .now() + 2) {
-                withExtendedLifetime(held) {}
-                Log.info("Duo display removed")
+            let since = retiring?.since
+            queue.asyncAfter(deadline: .now() + 2) { [weak self] in
+                guard let self, self.retiring?.since == since else { return } // gone already
+                self.finishRetiring(settle: 0)
             }
         } else {
-            withExtendedLifetime(held) {}
-            Log.info("Duo display removed")
+            finishRetiring(settle: 0.5)
         }
+    }
+
+    /// A display on its way out: nothing mirrors it any more, and releasing it removes it.
+    private var retiring: (display: CGVirtualDisplay, wasMirrored: Bool, since: Date)?
+
+    private func retire() {
+        guard let d = display else { return }
+        finishRetiring(settle: 0)
+        let wasMirrored = !mirrored.isEmpty
+        stopMirroring()
+        retiring = (d, wasMirrored, Date())
+        display = nil
+        points = nil
+    }
+
+    /// Lets go of it, `settle` seconds after the mirroring stopped. Before a new display is made, so there are
+    /// never two of them (the Mac's screens and the old one would all be told to mirror the new one).
+    private func finishRetiring(settle: TimeInterval) {
+        guard let r = retiring else { return }
+        let left = settle - Date().timeIntervalSince(r.since)
+        if r.wasMirrored, left > 0 {
+            NanoDisplay.pause(left)
+            settling += left
+        }
+        retiring = nil
+        Log.info("Duo display removed")
     }
 }

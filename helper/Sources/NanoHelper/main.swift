@@ -28,11 +28,13 @@ for sig in [SIGINT, SIGTERM] {
     signalSources.append(src)
 }
 
-// Creates the Duo display for a few seconds and reports what macOS did with it.
+// Takes the Duo display through what a phone does with it (made, mirrored, turned, resized, removed), off the
+// main thread like the app does, and reports what macOS did with it. The Mac's screens flicker meanwhile.
 if CommandLine.arguments.contains("--nano-selftest") {
+    var ok = true
     func report(_ label: String) {
         print("— \(label)")
-        for id in DisplayInfo.activeDisplays() {
+        for id in DisplayInfo.onlineDisplays() {
             let m = CGDisplayCopyDisplayMode(id)
             print(String(format: "  display %u  bounds %@  mode %dx%d pt / %dx%d px  main=%d builtin=%d mirrors=%u",
                          id, NSStringFromRect(CGDisplayBounds(id)), m?.width ?? 0, m?.height ?? 0,
@@ -40,18 +42,41 @@ if CommandLine.arguments.contains("--nano-selftest") {
                          CGDisplayMirrorsDisplay(id)))
         }
     }
-    report("before")
     let nd = NanoDisplay()
-    guard let id = nd.ensure(width: 1280, height: 910) else { print("FAILED to create"); exit(1) }
-    RunLoop.current.run(until: Date().addingTimeInterval(1.5))
-    report("created \(id)")
-    nd.mirrorAllDisplays()
-    RunLoop.current.run(until: Date().addingTimeInterval(2.5))
-    report("mirroring")
-    nd.destroy()
-    RunLoop.current.run(until: Date().addingTimeInterval(2))
-    report("after")
-    exit(0)
+    var finished = false
+    nd.queue.async {
+        func step(_ label: String, _ body: () -> Bool) {
+            let t = Date()
+            let good = body()
+            if !good { ok = false }
+            print("\(good ? "ok  " : "FAIL") \(label) (\(Int(Date().timeIntervalSince(t) * 1000)) ms)")
+        }
+        let before = DisplayInfo.onlineDisplays().count
+        report("before")
+        step("created") { nd.ensure(width: 1280, height: 910) != nil }
+        step("mirroring") { nd.mirrorAllDisplays() && !nd.stalled }
+        report("mirroring")
+        step("another shape") { nd.ensure(width: 1280, height: 800) != nil && nd.mirrorAllDisplays() }
+        step("a shape it has") { nd.ensure(width: 1280, height: 910) != nil && nd.mirrorAllDisplays() }
+        step("another size") { nd.ensure(width: 1400, height: 1000) != nil && nd.mirrorAllDisplays() && !nd.stalled }
+        report("another size")
+        step("removed") {
+            nd.destroy()
+            NanoDisplay.pause(2)
+            return DisplayInfo.onlineDisplays().count == before
+        }
+        report("after")
+        DispatchQueue.main.async { finished = true }
+    }
+    // The main thread stays free all along.
+    var last = Date(), longest: TimeInterval = 0
+    while !finished {
+        RunLoop.current.run(until: Date().addingTimeInterval(0.02))
+        longest = max(longest, Date().timeIntervalSince(last))
+        last = Date()
+    }
+    print("main thread: longest wait \(Int(longest * 1000)) ms")
+    exit(ok && longest < 1 ? 0 : 1)
 }
 
 if let path = options.snapshotUI {
