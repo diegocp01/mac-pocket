@@ -219,7 +219,7 @@ final class StatusItemController: NSObject {
     @objc private func toggle() {
         if popover.isShown { popover.performClose(nil); return }
         guard let b = item.button else { return }
-        core.refreshModel()
+        core.panelOpened()
         popover.show(relativeTo: b.bounds, of: b, preferredEdge: .minY)
         popover.contentViewController?.view.window?.makeKey()
     }

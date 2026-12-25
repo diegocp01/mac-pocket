@@ -158,7 +158,7 @@ Duo Mac lives in the **menu bar**. Its panel shows the connected iPhone and the 
 | "That pairing code is out of date" | Someone made a new pairing code on the Mac: scan the new QR code. Paired iPhones aren't affected. |
 | Screen freezes / "Reconnecting…" | The phone notices a dead connection within ~6 s and reconnects by itself. Folding the phone shut hangs up on purpose; unfolding reconnects. |
 | The Mac's screen has black bars | That's the Duo display at work. It goes back to normal when you use the Mac (or 10 minutes after the iPhone disconnects); *End session* or turning the Duo display off does it right away. |
-| Anything else | `~/Library/Logs/Duo Mac/helper.log` (iPhone-side errors are recorded there too). |
+| Anything else | `~/Library/Logs/MacPocket/helper.log` (iPhone-side errors are recorded there too). |
 
 ## How it's built
 

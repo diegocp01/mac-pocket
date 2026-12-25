@@ -116,7 +116,7 @@ final class Session {
     private var soundIn = 0, soundOut = 0, soundRate = 0, soundReportAt = Date()
     private func reportSound() {
         guard Date().timeIntervalSince(soundReportAt) >= 10 else { return }
-        Log.info("Sound: \(soundIn) pieces in at \(soundRate) Hz, \(soundOut) packets to the phone (\(soundOpus ? "Opus" : "plain")\(macSound ? "" : ", sound off on the phone")\(isAuthed ? "" : ", locked"))")
+        Log.debug("Sound: \(soundIn) pieces in at \(soundRate) Hz, \(soundOut) packets to the phone (\(soundOpus ? "Opus" : "plain")\(macSound ? "" : ", sound off on the phone")\(isAuthed ? "" : ", locked"))")
         soundIn = 0; soundOut = 0; soundReportAt = Date()
     }
 
@@ -992,7 +992,8 @@ final class Session {
                 UInt16(clamping: Int((loc.y - bounds.minY) / bounds.height * Double(h))))
     }
 
-    var outstandingCount: Int { encodeQueue.sync { outstanding.count } }
+    /// The log lines about a slow picture: a few a minute. encode queue
+    let slowStats = LogBudget(perMinute: 4)
 
     /// Returns and resets counters (frames, bytes, seconds spent encoding), plus round trip and quality scale.
     func takeStats(_ done: @escaping (Int, Int, Double, Double, Double) -> Void) {

@@ -3,6 +3,7 @@ import Carbon
 import ApplicationServices
 import IOKit.pwr_mgt
 import IOKit.ps
+import Network
 
 /// Ties everything together: web server, current phone session, screen source, input and UI state.
 final class NanoCore {
@@ -200,18 +201,11 @@ final class NanoCore {
         timers.append(Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { [weak self] _ in
             self?.refreshPermissions()
         })
-        timers.append(Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
-            self?.tickStats()
-            self?.keepLockScreenOn()
-        })
         timers.append(Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
             self?.keepDisplayOnWithLidClosed()
         })
         // Copy on one, paste on the other (Clipboard.swift).
         clipboard.send = { [weak self] m in self?.server.queue.async { self?.session?.send(m) } }
-        timers.append(Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
-            self?.clipboard.tick()
-        })
         // The keyboard language changed (fn on the phone, or on the Mac): new key labels for the phone.
         DistributedNotificationCenter.default().addObserver(
             forName: NSNotification.Name(kTISNotifySelectedKeyboardInputSourceChanged as String), object: nil, queue: .main) { [weak self] _ in
@@ -241,11 +235,61 @@ final class NanoCore {
             self?.screensAsleep = false
             self?.screensWokeAt = Date()
         }
+        // What changes Tailscale's state: another network, the Mac waking. (Checked now and then as well, below.)
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil,
+                                                          queue: .main) { [weak self] _ in self?.recheckTailscale(after: 2) }
+        networkMonitor.pathUpdateHandler = { [weak self] _ in self?.recheckTailscale(after: 2) }
+        networkMonitor.start(queue: .main)
         timers.append(Timer.scheduledTimer(withTimeInterval: 4, repeats: true) { [weak self] _ in
-            guard let self else { return }
-            let every: TimeInterval = self.tsStatus.phase == .ready && self.tsStatus.reachable ? 30 : 4
+            guard let self, !self.tsRefreshing else { return }
+            let every: TimeInterval = self.tsStatus.phase == .ready && self.tsStatus.reachable ? NanoCore.tailscaleHealthyCheck : 4
             if Date().timeIntervalSince(self.tsLastRefresh) >= every { self.refreshTailscale() }
         })
+        // Lets macOS run them together with other wake-ups.
+        for t in timers { t.tolerance = t.timeInterval * 0.2 }
+    }
+
+    /// Working: each check starts three `tailscale` commands and a request through it, so not often.
+    private static let tailscaleHealthyCheck: TimeInterval = 240
+    private let networkMonitor = NWPathMonitor() // main thread
+    private var tsRecheck: DispatchWorkItem?     // main thread
+    private var tsAgain = false                  // main thread: asked to check while a check was running
+
+    /// main thread: check Tailscale soon, once for several reasons at the same time.
+    private func recheckTailscale(after delay: TimeInterval) {
+        tsRecheck?.cancel()
+        let work = DispatchWorkItem { [weak self] in self?.refreshTailscale() }
+        tsRecheck = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+    }
+
+    /// main thread: the menu bar panel opened. Check, unless that was just done.
+    func panelOpened() {
+        refreshModel()
+        if Date().timeIntervalSince(tsLastRefresh) > 10 { refreshTailscale() }
+    }
+
+    private var sessionTimers: [Timer] = []      // main thread
+
+    /// net queue: a phone connected or left. The timers that only serve connections run only while there are any.
+    private func sessionsChanged() {
+        let busy = session != nil || !pending.isEmpty
+        DispatchQueue.main.async {
+            guard busy != !self.sessionTimers.isEmpty else { return }
+            if busy {
+                self.sessionTimers = [
+                    Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
+                        self?.tickStats()
+                        self?.keepLockScreenOn()
+                    },
+                    Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in self?.clipboard.tick() },
+                ]
+            } else {
+                self.sessionTimers.forEach { $0.invalidate() }
+                self.sessionTimers = []
+                self.keepLockScreenOn() // lets go of the lock screen's display
+            }
+        }
     }
 
     // MARK: Pairing link and Tailscale
@@ -263,8 +307,11 @@ final class NanoCore {
 
     /// main thread
     func refreshTailscale() {
-        guard !localMode, !tsRefreshing else { return }
+        guard !localMode else { return }
+        // One is running, and may have looked before whatever this is about: look again after it.
+        guard !tsRefreshing else { tsAgain = true; return }
         tsRefreshing = true
+        tsAgain = false
         tailscale.refresh(port: port, wantServe: config.allowConnections && listenerOK != false, previous: tsStatus) { [weak self] st in
             guard let self else { return }
             self.tsRefreshing = false
@@ -281,6 +328,7 @@ final class NanoCore {
                 self.tsStatus = st
                 self.refreshModel()
             }
+            if self.tsAgain { self.recheckTailscale(after: 0.5) }
         }
     }
 
@@ -475,6 +523,7 @@ final class NanoCore {
             detach(oldest)
         }
         pending[ObjectIdentifier(s)] = s
+        sessionsChanged()
         ws.onText = { [weak s] text in s?.handle(text: text) }
         ws.onBinary = { [weak s] data in s?.handle(binary: data) }
         ws.onClose = { [weak self, weak s] in
@@ -492,6 +541,7 @@ final class NanoCore {
     func isActive(_ s: Session) -> Bool { session === s }
 
     private func detach(_ s: Session) {
+        defer { sessionsChanged() }
         s.end()
         auth.sessionGone(s)
         pending.removeValue(forKey: ObjectIdentifier(s))
@@ -1441,12 +1491,15 @@ final class NanoCore {
             self.statTicks += 1
             let captured = self.source.framesCaptured
             if self.statTicks % 5 == 0 {
-                Log.info("Stats: captured \((captured - self.lastCaptured) / 5)/s, waiting for \(s.outstandingCount) ack(s), rtt via phone")
+                Log.debug("Stats: captured \((captured - self.lastCaptured) / 5)/s")
                 self.lastCaptured = captured
             }
             s.takeStats { frames, bytes, encode, rtt, qscale in
-                if self.statTicks % 5 == 0 {
-                    Log.info("Stats: sent \(frames) fps, \(bytes / 1024) KB/s, encode \(frames > 0 ? Int(encode / Double(frames) * 1000) : 0) ms, frame round trip \(Int(rtt * 1000)) ms, quality \(Int(qscale * 100))%")
+                // Only when the picture suffers; always with --verbose.
+                let slow = frames > 0 && (qscale < 0.7 || rtt > 0.25 || encode / Double(frames) > 0.03)
+                if Log.verbose ? self.statTicks % 5 == 0 : slow {
+                    let line = "Stats: sent \(frames) fps, \(bytes / 1024) KB/s, encode \(frames > 0 ? Int(encode / Double(frames) * 1000) : 0) ms, frame round trip \(Int(rtt * 1000)) ms, quality \(Int(qscale * 100))%"
+                    if Log.verbose { Log.debug(line) } else { s.slowStats.log { Log.info("Slow: " + line) } }
                 }
                 let kbps = Double(bytes) / 1024
                 let ms = frames > 0 ? encode / Double(frames) * 1000 : 0
