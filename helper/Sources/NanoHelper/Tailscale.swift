@@ -205,10 +205,10 @@ final class Tailscale {
     }
 
     /// One request through Tailscale Serve to our own /healthz (the first one also gets the certificate issued).
-    static func probe(_ url: String) -> Bool {
+    static func probe(_ url: String, timeout: TimeInterval = 20) -> Bool {
         guard let u = URL(string: url) else { return false }
         let cfg = URLSessionConfiguration.ephemeral
-        cfg.timeoutIntervalForRequest = 20
+        cfg.timeoutIntervalForRequest = timeout
         let session = URLSession(configuration: cfg)
         let done = DispatchSemaphore(value: 0)
         var ok = false
@@ -216,9 +216,27 @@ final class Tailscale {
             ok = (resp as? HTTPURLResponse)?.statusCode == 200 && data.map { String(decoding: $0, as: UTF8.self) } == "ok"
             done.signal()
         }.resume()
-        _ = done.wait(timeout: .now() + 25)
+        _ = done.wait(timeout: .now() + timeout + 5)
         session.invalidateAndCancel()
         return ok
+    }
+
+    /// Whether the Mac still answers at its Tailscale address, without starting any `tailscale` command.
+    /// `done` runs on the main thread.
+    func answers(host: String, done: @escaping (Bool) -> Void) {
+        queue.async {
+            let ok: Bool
+            if let b = self.builtin {
+                if let p = b.get("/probe", timeout: 25) {
+                    ok = p["serving"] as? Bool == true && p["reachable"] as? Bool == true
+                } else {
+                    ok = b.get("/status") != nil // one from before it could check (see `check`)
+                }
+            } else {
+                ok = Tailscale.probe("https://\(host)/healthz", timeout: 5)
+            }
+            DispatchQueue.main.async { done(ok) }
+        }
     }
 
     /// Checks (and fixes up serving) off the main thread; `done` runs on the main thread.

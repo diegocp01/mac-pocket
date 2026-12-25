@@ -241,16 +241,40 @@ final class NanoCore {
         networkMonitor.pathUpdateHandler = { [weak self] _ in self?.recheckTailscale(after: 2) }
         networkMonitor.start(queue: .main)
         timers.append(Timer.scheduledTimer(withTimeInterval: 4, repeats: true) { [weak self] _ in
-            guard let self, !self.tsRefreshing else { return }
-            let every: TimeInterval = self.tsStatus.phase == .ready && self.tsStatus.reachable ? NanoCore.tailscaleHealthyCheck : 4
-            if Date().timeIntervalSince(self.tsLastRefresh) >= every { self.refreshTailscale() }
+            guard let self, !self.tsRefreshing, !self.tsProbing else { return }
+            let healthy = self.tsStatus.phase == .ready && self.tsStatus.reachable
+            if Date().timeIntervalSince(self.tsLastRefresh) >= (healthy ? NanoCore.tailscaleFullCheck : 4) {
+                self.refreshTailscale()
+            } else if healthy, Date().timeIntervalSince(max(self.tsLastProbe, self.tsLastRefresh)) >= NanoCore.tailscaleProbe {
+                self.probeTailscale()
+            }
         })
         // Lets macOS run them together with other wake-ups.
         for t in timers { t.tolerance = t.timeInterval * 0.2 }
     }
 
-    /// Working: each check starts three `tailscale` commands and a request through it, so not often.
-    private static let tailscaleHealthyCheck: TimeInterval = 240
+    /// While it works: one request through Tailscale every 30 s, which notices any failure that keeps the phone
+    /// out. The full check starts three `tailscale` commands, so it runs when that request fails, and
+    /// otherwise only now and then (for the account and the list of phones).
+    private static let tailscaleProbe: TimeInterval = 30
+    private static let tailscaleFullCheck: TimeInterval = 240
+    private var tsLastProbe = Date.distantPast   // main thread
+    private var tsProbing = false                // main thread
+
+    /// main thread
+    private func probeTailscale() {
+        guard !localMode, let host = tsStatus.dnsName else { return }
+        tsProbing = true
+        tailscale.answers(host: host) { [weak self] ok in
+            guard let self else { return }
+            self.tsProbing = false
+            self.tsLastProbe = Date()
+            guard !ok else { return }
+            Log.info("Tailscale: no answer through it, checking")
+            self.refreshTailscale()
+        }
+    }
+
     private let networkMonitor = NWPathMonitor() // main thread
     private var tsRecheck: DispatchWorkItem?     // main thread
     private var tsAgain = false                  // main thread: asked to check while a check was running
