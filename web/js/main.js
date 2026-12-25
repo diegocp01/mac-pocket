@@ -1074,9 +1074,12 @@ const authForm = overlay.querySelector('.field');
 const authField = authForm.querySelector('input');
 const authActs = overlay.querySelector('.acts');
 let onAuthField = null;
+let checkTimer = 0;
 
 function setOverlay(state, msg = '', sub = '', retry = '') {
   hideInstall();
+  clearTimeout(checkTimer);
+  checkTimer = 0;
   overlay.className = state;
   if (state === 'hidden') setTimeout(settingsTip, 1500); // the Mac is showing: remind where settings are
   overlay.querySelector('.msg').textContent = msg;
@@ -1086,6 +1089,9 @@ function setOverlay(state, msg = '', sub = '', retry = '') {
   b.textContent = retry;
   overlay.querySelector('.match').hidden = true;
   authForm.hidden = true;
+  authField.disabled = true;
+  authField.value = '';
+  onAuthField = null;
   authActs.replaceChildren();
   if (document.activeElement === authField) authField.blur();
   if (isRemote()) layout();
@@ -1100,6 +1106,7 @@ function showAuth(msg, sub = '', { field = null, buttons = [], match = '' } = {}
   m.textContent = match;
   if (field) {
     authForm.hidden = false;
+    authField.disabled = false;
     authField.value = '';
     authField.placeholder = field.placeholder || '';
     authField.inputMode = field.numeric ? 'numeric' : 'text';
@@ -1139,17 +1146,26 @@ function typeIntoAuthField(code, down) {
   return true;
 }
 
+function submitAuthField(v) {
+  if (authForm.hidden || overlay.className !== 'auth' || !onAuthField) return;
+  const cb = onAuthField;
+  onAuthField = null;
+  authField.value = '';
+  authField.disabled = true;
+  authForm.hidden = true;
+  authField.blur();
+  cb(v);
+}
+
 authForm.addEventListener('submit', (e) => {
   e.preventDefault();
   const v = authField.value.trim();
-  if (v && onAuthField) onAuthField(v);
+  if (v) submitAuthField(v);
 });
 // PINs go as soon as the 6th digit is in.
 authField.addEventListener('input', () => {
-  if (authField.inputMode === 'numeric' && authField.value.replace(/\D/g, '').length === 6 && onAuthField) {
-    const v = authField.value;
-    authField.blur();
-    onAuthField(v);
+  if (authField.inputMode === 'numeric' && authField.value.replace(/\D/g, '').length === 6) {
+    submitAuthField(authField.value);
   }
 });
 
@@ -1508,11 +1524,25 @@ function faceIdUnlock() {
 }
 
 function askUnlockPin(note = '') {
+  if (authed) { reveal(); return; }
   powered = true;
   sound.unlock();
   const face = need?.passkey && canPasskey;
   showAuth('Enter your PIN', note, {
-    field: pinField('Unlock', (v) => { link.send({ t: 'auth-pin', pin: v.replace(/\D/g, '') }); showAuth('Checking…'); }),
+    field: pinField('Unlock', (v) => {
+      if (authed) { reveal(); return; }
+      if (!link.send({ t: 'auth-pin', pin: v.replace(/\D/g, '') })) {
+        showAuth('Connecting…');
+        link.reconnectNow();
+        return;
+      }
+      showAuth('Checking…');
+      checkTimer = setTimeout(() => {
+        if (overlay.className !== 'auth') return;
+        if (authed) reveal();
+        else showUnlock('Didn’t hear back from your Mac. Try again.');
+      }, 6000);
+    }),
     buttons: face ? [{ label: 'Use Passkey', onClick: faceIdUnlock }] : [],
   });
 }
