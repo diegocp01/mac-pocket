@@ -41,7 +41,7 @@ jobs:
           xcrun simctl launch --console-pty "$id" com.macpocket.phone > build/app.txt 2>&1 &
           sleep 40
           cat build/app.txt
-          xcrun simctl io "$id" screenshot build/iphone-duo.png
+          xcrun simctl io "$id" screenshot --display=1 build/iphone-duo.png # the cover screen: simctl can't unfold it
           xcrun simctl spawn "$id" launchctl list | grep com.macpocket.phone # still running
       - uses: actions/upload-artifact@v5
         if: matrix.os == 'xcode-27' && always()

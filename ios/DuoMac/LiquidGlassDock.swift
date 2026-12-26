@@ -190,7 +190,17 @@ final class PocketGlassOverlayView: UIView {
                 r.origin.y = r.midY < f.frame.midY ? f.frame.minY - r.height - 8 : f.frame.maxY + 8
             }
         }
-        for c in covered where r.intersects(c) && c.maxY + 6 + r.height < bounds.height { r.origin.y = c.maxY + 6 }
+        // Beside a camera if there's room (it's in a corner), else below it.
+        let hit = covered.filter { $0.intersects(r) }.reduce(CGRect.null) { $0.union($1) }
+        if !hit.isNull {
+            if hit.midX > bounds.midX, hit.minX - 8 - r.width >= 12 {
+                r.origin.x = hit.minX - 8 - r.width
+            } else if hit.midX <= bounds.midX, hit.maxX + 8 + r.width <= bounds.width - 12 {
+                r.origin.x = hit.maxX + 8
+            } else {
+                r.origin.y = min(hit.maxY + 6, bounds.height - r.height - 12)
+            }
+        }
         return r
     }
 
