@@ -36,18 +36,41 @@ struct PairedDevice: Codable, Identifiable, Equatable {
     var pinLockedUntil: Date?
 }
 
-/// devices.json next to config.json (0600). Net queue only.
+/// devices.json next to config.json (0600), with a copy in devices.json.bak. Net queue only.
 final class DeviceStore {
     let file: URL
     private(set) var devices: [PairedDevice] = []
 
     init(dir: URL) {
         file = dir.appendingPathComponent("devices.json")
+        backup = dir.appendingPathComponent("devices.json.bak")
+        if let list = DeviceStore.read(file) {
+            devices = list
+            return
+        }
+        // Damaged: starting with no phones would write that over the file at the next change, and every
+        // phone would have to pair again. Keep it for a look, and go by the copy.
+        let damaged = FileManager.default.fileExists(atPath: file.path)
+        if damaged {
+            let aside = dir.appendingPathComponent("devices.json.damaged")
+            try? FileManager.default.removeItem(at: aside)
+            try? FileManager.default.moveItem(at: file, to: aside)
+        }
+        if let list = DeviceStore.read(backup) {
+            devices = list
+            Log.warn("The list of paired phones was \(damaged ? "damaged" : "missing"): restored \(list.count) from its copy")
+            save()
+        } else if damaged {
+            Log.warn("The list of paired phones is damaged and has no copy: phones must pair again (kept as devices.json.damaged)")
+        }
+    }
+
+    private let backup: URL
+
+    private static func read(_ url: URL) -> [PairedDevice]? {
         let dec = JSONDecoder()
         dec.dateDecodingStrategy = .iso8601
-        if let d = try? Data(contentsOf: file), let list = try? dec.decode([PairedDevice].self, from: d) {
-            devices = list
-        }
+        return (try? Data(contentsOf: url)).flatMap { try? dec.decode([PairedDevice].self, from: $0) }
     }
 
     func device(_ id: String) -> PairedDevice? { devices.first { $0.id == id } }
@@ -66,10 +89,18 @@ final class DeviceStore {
         let enc = JSONEncoder()
         enc.outputFormatting = [.prettyPrinted, .sortedKeys]
         enc.dateEncodingStrategy = .iso8601
-        guard let d = try? enc.encode(devices) else { return }
-        try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try? d.write(to: file, options: .atomic)
-        chmod(file.path, 0o600)
+        do {
+            let d = try enc.encode(devices)
+            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            // An outdated copy could bring back a phone that was just removed: rather none than that.
+            try? FileManager.default.removeItem(at: backup)
+            try d.write(to: file, options: .atomic)
+            chmod(file.path, 0o600)
+            try d.write(to: backup, options: .atomic)
+            chmod(backup.path, 0o600)
+        } catch {
+            Log.warn("Couldn't save the list of paired phones: \(error.localizedDescription)")
+        }
     }
 }
 
@@ -207,7 +238,7 @@ final class ConnectionLog {
         queue.async { [url] in
             if let h = try? FileHandle(forWritingTo: url) {
                 _ = try? h.seekToEnd()
-                h.write(Data(line.utf8))
+                try? h.write(contentsOf: Data(line.utf8)) // (write(_:) would crash the app with the disk full)
                 try? h.close()
             } else {
                 try? Data(line.utf8).write(to: url)
@@ -723,6 +754,17 @@ enum AuthSelfTest {
         let sneaky = PeerInfo(headers: ["x-forwarded-for": "100.1.2.3\u{1b}[2J", "tailscale-user-login": "me@example.com\r\n\u{202e}x"],
                               socketRemote: "127.0.0.1")
         expect(sneaky.description == "100.1.2.3[2J (me@example.comx)", "no control characters in what's logged")
+        // The list of paired phones: a damaged file is restored from its copy, and a removed phone stays removed.
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("macpocket-selftest-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let list = dir.appendingPathComponent("devices.json")
+        let phones = DeviceStore(dir: dir)
+        for id in ["a", "b"] { phones.upsert(PairedDevice(id: id, name: id, tokenHash: "", addedAt: Date())) }
+        phones.remove("b")
+        try? Data("[{\"id\":".utf8).write(to: list)
+        expect(DeviceStore(dir: dir).devices.map(\.id) == ["a"], "damaged phone list restored from its copy")
+        expect(DeviceStore(dir: dir).devices.map(\.id) == ["a"], "restored phone list saved")
+        expect(FileManager.default.fileExists(atPath: dir.appendingPathComponent("devices.json.damaged").path), "damaged phone list kept aside")
         print(ok ? "All auth checks passed." : "Some auth checks FAILED.")
         return ok
     }

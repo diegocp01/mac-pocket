@@ -20,6 +20,8 @@ protocol FrameSource: AnyObject {
     func start(width: Int, height: Int, fps: Int, completion: @escaping (Error?) -> Void)
     func resize(width: Int, height: Int)
     func stop()
+    /// Stops and waits (at most `timeout`) until the system has let go of the display. Not on the main thread.
+    func stopAndWait(timeout: TimeInterval)
 }
 
 struct DisplayInfo {
@@ -82,10 +84,20 @@ final class ScreenSource: NSObject, FrameSource, SCStreamOutput, SCStreamDelegat
     var onFrame: ((CVPixelBuffer) -> Void)?
     var onAudio: ((CMSampleBuffer) -> Void)?
     var onError: ((Error) -> Void)?
-    private(set) var info: DisplayInfo
+    // Written on the main thread, read on the network queue too.
+    private let stateLock = NSLock()
+    private var _info: DisplayInfo
+    private var _target: CGDirectDisplayID?
+    private(set) var info: DisplayInfo {
+        get { stateLock.lock(); defer { stateLock.unlock() }; return _info }
+        set { stateLock.lock(); _info = newValue; stateLock.unlock() }
+    }
+    var targetDisplayID: CGDirectDisplayID? {
+        get { stateLock.lock(); defer { stateLock.unlock() }; return _target }
+        set { stateLock.lock(); _target = newValue; stateLock.unlock() }
+    }
     /// Which display to capture (index into the active display list; nil = main). Main thread.
     var displayIndex: Int?
-    var targetDisplayID: CGDirectDisplayID?
     var framesCaptured = 0
     private let sampleQueue = DispatchQueue(label: "nano.capture", qos: .userInteractive)
     private let audioQueue = DispatchQueue(label: "nano.capture.audio", qos: .userInteractive)
@@ -101,14 +113,15 @@ final class ScreenSource: NSObject, FrameSource, SCStreamOutput, SCStreamDelegat
 
     init(displayIndex: Int?) {
         self.displayIndex = displayIndex
-        info = DisplayInfo.resolve(index: displayIndex)
+        _info = DisplayInfo.resolve(index: displayIndex)
         super.init()
     }
 
     func refreshInfo() {
         if let t = targetDisplayID {
-            info = DisplayInfo.resolve(id: t)
-            if info.name == "Display" { info.name = "MacPocket" }
+            var i = DisplayInfo.resolve(id: t)
+            if i.name == "Display" { i.name = "MacPocket" }
+            info = i
         } else {
             info = DisplayInfo.resolve(index: displayIndex)
         }
@@ -207,6 +220,22 @@ final class ScreenSource: NSObject, FrameSource, SCStreamOutput, SCStreamDelegat
                 Log.info("Capture stopped")
             }
         }
+    }
+
+    func stopAndWait(timeout: TimeInterval) {
+        let done = DispatchSemaphore(value: 0)
+        control.async {
+            self.wanted = nil
+            guard let s = self.stream else { done.signal(); return }
+            // No longer ours: its end isn't reported as a failure (didStopWithError).
+            self.stream = nil
+            self.active = nil
+            Task {
+                try? await s.stopCapture()
+                done.signal()
+            }
+        }
+        if done.wait(timeout: .now() + timeout) == .timedOut { Log.warn("Screen capture is slow to stop: going on") }
     }
 
     /// control queue
