@@ -21,6 +21,11 @@ final class PocketOverlayModel: ObservableObject {
     @Published var sideways = false
     @Published var shy = false
     @Published var topInset: CGFloat = 0
+    /// The iPhone Duo's inner screen: room for controls the size of iOS's own.
+    @Published var roomy = false
+    var buttonHeight: CGFloat { roomy ? 42 : 34 }
+    var labelSize: CGFloat { roomy ? 13.5 : 11.5 }
+    var symbolSize: CGFloat { roomy ? 16 : 13.5 }
     @Published var collapsed: Bool = UserDefaults.standard.bool(forKey: "macpocket.dockCollapsed") {
         didSet { UserDefaults.standard.set(collapsed, forKey: "macpocket.dockCollapsed") }
     }
@@ -68,6 +73,8 @@ final class PocketGlassOverlayView: UIView {
     private var dockHost: UIViewController?
     private var micHost: UIViewController?
     private var dragOffsetX: CGFloat = 0
+    private var fold: Fold?
+    private var covered: [CGRect] = []
     private let selectionHaptic = UISelectionFeedbackGenerator()
     private let impactHaptic = UIImpactFeedbackGenerator(style: .light)
 
@@ -157,7 +164,34 @@ final class PocketGlassOverlayView: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
+        let roomy = min(bounds.width, bounds.height) >= 560
+        if roomy != model.roomy {
+            model.roomy = roomy
+            DispatchQueue.main.async { [weak self] in self?.reposition(animated: false) } // its new size
+        }
         reposition(animated: false)
+    }
+
+    /// The iPhone Duo's fold or a camera changed (Fold.swift).
+    func regionsChanged(fold: Fold?, covered: [CGRect]) {
+        self.fold = fold
+        self.covered = covered
+        reposition(animated: true)
+    }
+
+    /// The frame, moved off a fold that is bent and off a camera, by as little as that takes.
+    private func clear(_ frame: CGRect) -> CGRect {
+        var r = frame
+        if let f = fold, f.active, r.intersects(f.frame) {
+            if f.vertical {
+                // To the side it was mostly on already.
+                r.origin.x = r.midX < f.frame.midX ? f.frame.minX - r.width - 8 : f.frame.maxX + 8
+            } else {
+                r.origin.y = r.midY < f.frame.midY ? f.frame.minY - r.height - 8 : f.frame.maxY + 8
+            }
+        }
+        for c in covered where r.intersects(c) && c.maxY + 6 + r.height < bounds.height { r.origin.y = c.maxY + 6 }
+        return r
     }
 
     func reposition(animated: Bool) {
@@ -165,7 +199,7 @@ final class PocketGlassOverlayView: UIView {
         let W = bounds.width, H = bounds.height
         guard W > 0, H > 0 else { return }
 
-        let dockSize = dockView.sizeThatFits(CGSize(width: W - 24, height: 56))
+        let dockSize = dockView.sizeThatFits(CGSize(width: W - 24, height: 64))
         let safeR = max(safeAreaInsets.right, 12)
         let safeL = max(safeAreaInsets.left, 12)
         let dockX: CGFloat
@@ -191,14 +225,18 @@ final class PocketGlassOverlayView: UIView {
         let micX = (W - micSize.width) / 2
         let micY = max(model.topInset >= 70 ? model.topInset - 36 : safeAreaInsets.top + 34, 12)
 
+        let dockFrame = CGRect(x: dockX, y: dockY, width: dockSize.width, height: dockSize.height)
+        let micFrame = CGRect(x: micX, y: micY, width: micSize.width, height: micSize.height)
+
         let apply = {
-            dockView.frame = CGRect(x: dockX, y: dockY, width: dockSize.width, height: dockSize.height)
+            // Dragged by a finger, the dock follows it; let go, it settles clear of the fold.
+            dockView.frame = self.dragOffsetX == 0 ? self.clear(dockFrame) : dockFrame
             dockView.alpha = self.model.visible ? (self.model.shy ? 0.22 : 1.0) : 0
             dockView.isHidden = !self.model.visible
             dockView.isUserInteractionEnabled = self.model.visible && !self.model.shy
 
             let showMic = self.model.visible && (self.model.micLive || self.model.micStarting)
-            micView.frame = CGRect(x: micX, y: micY, width: micSize.width, height: micSize.height)
+            micView.frame = self.clear(micFrame)
             micView.alpha = showMic ? 1.0 : 0
             micView.isHidden = !showMic
             micView.isUserInteractionEnabled = showMic
@@ -247,8 +285,9 @@ private struct MacPocketLiquidGlassDock: View {
                 Button(action: onToggleCollapse) {
                     ZStack(alignment: .topTrailing) {
                         Image(systemName: "ellipsis")
-                            .font(.system(size: 14, weight: .semibold))
-                            .frame(width: 38, height: 38)
+                            .font(.system(size: model.symbolSize, weight: .semibold))
+                            .frame(width: model.buttonHeight + 4, height: model.buttonHeight + 4)
+                            .contentShape(.circle)
                         if model.micLive || model.micEnabled {
                             Circle()
                                 .fill(model.micLive ? Color.red : Color.green)
@@ -258,6 +297,7 @@ private struct MacPocketLiquidGlassDock: View {
                         }
                     }
                 }
+                .accessibilityLabel("Show controls")
                 .foregroundStyle(.white)
                 .glassEffect(
                     model.micLive ? .regular.tint(.red.opacity(0.45)).interactive() : .regular.interactive(),
@@ -298,16 +338,20 @@ private struct MacPocketLiquidGlassDock: View {
                         model.onSettings?()
                     } label: {
                         Image(systemName: "gearshape")
-                            .font(.system(size: 14, weight: .semibold))
-                            .frame(width: 34, height: 34)
+                            .font(.system(size: model.symbolSize, weight: .semibold))
+                            .frame(width: model.buttonHeight, height: model.buttonHeight)
+                            .contentShape(.rect)
                     }
+                    .accessibilityLabel("Settings")
                     .foregroundStyle(.white.opacity(0.9))
 
                     Button(action: onToggleCollapse) {
                         Image(systemName: "chevron.right")
                             .font(.system(size: 12, weight: .semibold))
-                            .frame(width: 28, height: 34)
+                            .frame(width: model.roomy ? 36 : 28, height: model.buttonHeight)
+                            .contentShape(.rect)
                     }
+                    .accessibilityLabel("Minimize controls")
                     .foregroundStyle(.white.opacity(0.65))
                 }
                 .padding(.horizontal, 5)
@@ -329,12 +373,13 @@ private struct MacPocketLiquidGlassDock: View {
         Button(action: action) {
             HStack(spacing: 5) {
                 Image(systemName: symbol)
-                    .font(.system(size: 13.5, weight: .semibold))
+                    .font(.system(size: model.symbolSize, weight: .semibold))
                 Text(label)
-                    .font(.system(size: 11.5, weight: .semibold))
+                    .font(.system(size: model.labelSize, weight: .semibold))
             }
-            .padding(.horizontal, 10)
-            .frame(height: 34)
+            .padding(.horizontal, model.roomy ? 13 : 10)
+            .frame(height: model.buttonHeight)
+            .contentShape(.capsule)
             .background {
                 if active {
                     Capsule()
@@ -354,7 +399,7 @@ private struct MacPocketLiquidGlassDock: View {
             HStack(spacing: 5) {
                 ZStack(alignment: .topTrailing) {
                     Image(systemName: model.micLive ? "mic.fill" : (model.micEnabled ? "mic.fill" : "mic"))
-                        .font(.system(size: 13.5, weight: .semibold))
+                        .font(.system(size: model.symbolSize, weight: .semibold))
                     if model.micLive || model.micEnabled {
                         Circle()
                             .fill(model.micLive ? Color.white : Color.green)
@@ -364,10 +409,11 @@ private struct MacPocketLiquidGlassDock: View {
                     }
                 }
                 Text("Mic")
-                    .font(.system(size: 11.5, weight: .semibold))
+                    .font(.system(size: model.labelSize, weight: .semibold))
             }
-            .padding(.horizontal, 10)
-            .frame(height: 34)
+            .padding(.horizontal, model.roomy ? 13 : 10)
+            .frame(height: model.buttonHeight)
+            .contentShape(.capsule)
             .background {
                 if model.micLive {
                     Capsule()

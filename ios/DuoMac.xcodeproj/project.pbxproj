@@ -295,6 +295,14 @@
 				DUO_MAC_HOST = "";
 				DUO_TAILNET = "";
 				DUO_MAC_URL = "";
+				DUO_FOLD_SDK = DUO_FOLD;
+				"DUO_FOLD_SDK[sdk=iphoneos18*]" = "";
+				"DUO_FOLD_SDK[sdk=iphoneos26*]" = "";
+				"DUO_FOLD_SDK[sdk=iphoneos27.0*]" = "";
+				"DUO_FOLD_SDK[sdk=iphonesimulator18*]" = "";
+				"DUO_FOLD_SDK[sdk=iphonesimulator26*]" = "";
+				"DUO_FOLD_SDK[sdk=iphonesimulator27.0*]" = "";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) $(DUO_FOLD_SDK)";
 				INFOPLIST_FILE = Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -326,6 +334,14 @@
 				DUO_MAC_HOST = "";
 				DUO_TAILNET = "";
 				DUO_MAC_URL = "";
+				DUO_FOLD_SDK = DUO_FOLD;
+				"DUO_FOLD_SDK[sdk=iphoneos18*]" = "";
+				"DUO_FOLD_SDK[sdk=iphoneos26*]" = "";
+				"DUO_FOLD_SDK[sdk=iphoneos27.0*]" = "";
+				"DUO_FOLD_SDK[sdk=iphonesimulator18*]" = "";
+				"DUO_FOLD_SDK[sdk=iphonesimulator26*]" = "";
+				"DUO_FOLD_SDK[sdk=iphonesimulator27.0*]" = "";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) $(DUO_FOLD_SDK)";
 				INFOPLIST_FILE = Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
