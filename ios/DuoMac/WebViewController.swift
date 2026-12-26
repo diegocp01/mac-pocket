@@ -9,8 +9,10 @@ final class WebViewController: UIViewController {
     private let bridge = Bridge()
     private let video = NativeVideo()
     private let glassOverlay = PocketGlassOverlayView()
+    private let root = FoldingView()
     private var errorView: UIView?
     private var errorText = ""
+    private var errorPlace: (x: NSLayoutConstraint, y: NSLayoutConstraint, width: NSLayoutConstraint)?
     private var retryTimer: Timer?
     /// The page has opened at least once (from the Mac, or from its offline copy).
     private var opened = false
@@ -65,7 +67,6 @@ final class WebViewController: UIViewController {
             w?.evaluateJavaScript("console.warn(\(json)[0])")
         }
         web = w
-        let root = UIView()
         root.backgroundColor = .black
         for v in [video.view, w, glassOverlay] {
             v.frame = root.bounds
@@ -78,6 +79,7 @@ final class WebViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         glassOverlay.attach(to: self)
+        root.onChange = { [weak self] in self?.foldChanged() }
         bridge.onTailnetLogin = { [weak self] in self?.showTailnetLogin() }
         bridge.presenter = self
         bridge.onOpenMac = { [weak self] host, url in self?.open(host: host, pairURL: url) }
@@ -113,6 +115,16 @@ final class WebViewController: UIViewController {
         } else {
             load()
         }
+    }
+
+    // MARK: The iPhone Duo's fold (Fold.swift)
+
+    /// The page puts the keys below the fold, and the app's own controls keep off it.
+    private func foldChanged() {
+        print("fold: \(root.fold.map { "\($0.frame) \($0.active ? "bent" : "flat")" } ?? "none") covered: \(root.covered)")
+        bridge.fold = root.fold
+        glassOverlay.regionsChanged(fold: root.fold, covered: root.covered)
+        placeError()
     }
 
     // MARK: The page's stored copy
@@ -253,13 +265,31 @@ final class WebViewController: UIViewController {
         stack.spacing = 14
         stack.translatesAutoresizingMaskIntoConstraints = false
         box.addSubview(stack)
-        NSLayoutConstraint.activate([
-            stack.centerXAnchor.constraint(equalTo: box.centerXAnchor),
-            stack.centerYAnchor.constraint(equalTo: box.centerYAnchor),
-            stack.widthAnchor.constraint(lessThanOrEqualTo: box.widthAnchor, constant: -48),
-        ])
+        let x = stack.centerXAnchor.constraint(equalTo: box.centerXAnchor)
+        let y = stack.centerYAnchor.constraint(equalTo: box.centerYAnchor)
+        let width = stack.widthAnchor.constraint(lessThanOrEqualTo: box.widthAnchor, constant: -48)
+        NSLayoutConstraint.activate([x, y, width, stack.widthAnchor.constraint(lessThanOrEqualToConstant: 480)])
         view.addSubview(box)
         errorView = box
+        errorPlace = (x, y, width)
+        placeError()
+    }
+
+    /// In the middle, or partly folded: in the middle of the top half (like a laptop's screen) or of the
+    /// right half (like a book's page), so no word or button is on the fold.
+    private func placeError() {
+        guard errorView != nil, let (x, y, width) = errorPlace else { return }
+        let b = view.bounds
+        x.constant = 0
+        y.constant = 0
+        width.constant = -48
+        guard let f = root.fold, f.active else { return }
+        if f.vertical {
+            x.constant = (f.frame.maxX + b.maxX) / 2 - b.midX
+            width.constant = -f.frame.maxX - 48
+        } else {
+            y.constant = f.frame.minY / 2 - b.midY
+        }
     }
 
     /// A label in a Dynamic Type style: it follows Settings › Display › Text Size, also while showing.
@@ -287,6 +317,7 @@ final class WebViewController: UIViewController {
         retryTimer = nil
         errorView?.removeFromSuperview()
         errorView = nil
+        errorPlace = nil
     }
 }
 

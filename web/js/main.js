@@ -765,6 +765,21 @@ function keyboardSplit() {
 // The keyboard's height in key units: 5 rows + the top row (0.8) + gaps and the well around them.
 const KB_UNITS = 6.54;
 
+/** The iPhone Duo's fold, from the iPhone app (Fold.swift; Safari has it behind a flag): null on any other
+ *  phone, in the browser, and while the page and the app don't agree on the shape (mid-turn). */
+let fold = null;
+window.duoFold = (f) => { fold = f && f.end > f.start ? f : null; layout(); };
+function foldNow(vertical) {
+  if (!fold || fold.vertical !== vertical) return null;
+  return Math.abs(fold.w - innerWidth) < 2 && Math.abs(fold.h - innerHeight) < 2 ? fold : null;
+}
+/** How far below the top of the deck the fold's strip ends: keys and buttons start under it. The same flat
+ *  open and folded, so nothing moves (and the Mac's display keeps its size) as the phone folds. */
+function foldInDeck(lidPx) {
+  const f = foldNow(false);
+  return f && lidPx > f.start && lidPx < f.end ? f.end - lidPx : 0;
+}
+
 /** Screen share of the height: the setting, or automatic (more screen on tall, non-folding phones). */
 function split() {
   const l = view().layout;
@@ -772,6 +787,8 @@ function split() {
   if (own) return own;
   if (l === 'keyboard') return keyboardSplit();
   // A folded foldable can say where the fold is (Viewport Segments API; behind a flag in Safari 27.1).
+  const f = foldNow(false);
+  if (f) return (f.start + f.end) / 2 / innerHeight;
   const seg = window.viewport?.segments;
   if (seg?.length === 2 && seg[0].height < innerHeight * 0.9) return (seg[0].y + seg[0].height) / innerHeight;
   return innerHeight / innerWidth > 1.8 ? 0.56 : 0.5;
@@ -801,10 +818,14 @@ function layout() {
     || (v.layout === 'trackpad' && settings.pocketDock !== false);
   // Full screen: the buttons in a row along the bottom (next to the stats), or, where the row
   // doesn't fit (folded upright), in a column at the right edge.
+  // Folded like a book: they stay on its right half.
+  const book = foldNow(true)?.active ? foldNow(true) : null;
+  app.classList.toggle('book', !!book);
+  app.style.setProperty('--fold-end', `${book ? book.end : 0}px`);
   const nButtons = toolsEl.querySelectorAll('button:not([hidden])').length;
   const rowW = nButtons * 38 + (nButtons - 1) * 7 + 12;
   const statsW = settings.stats ? 150 : 0;
-  toolsEl.classList.toggle('col', screenOnly && rowW + statsW + 12 > innerWidth);
+  toolsEl.classList.toggle('col', screenOnly && rowW + statsW + 12 > innerWidth - (book?.end || 0));
   app.classList.toggle('nano', settings.macDisplay === 'nano');
   app.classList.toggle('show-notch', !!settings.notch);
   app.classList.toggle('haptics', !!settings.haptics);
@@ -909,7 +930,8 @@ function layoutDeck() {
   const kbOnly = view().layout === 'keyboard';
   $('#padzone').style.display = kbOnly ? 'none' : '';
   const padX = (wide ? 3 : Math.max(8, W * 0.025)) + Math.max(sal, sar);
-  const padTop = Math.max(9, H * 0.035);
+  const foldPad = foldInDeck(lastLidHeightPx);
+  const padTop = Math.max(9, H * 0.035, foldPad);
   const padBot = Math.max(6, sab * 0.75); // just clear of the home indicator, like a tab bar
   const aw = W - 2 * padX, ah = H - padTop - padBot;
 
@@ -937,7 +959,7 @@ function layoutDeck() {
     const tp = $('#trackpad'), zone = $('#padzone');
     const side = settings.padButtons && W >= 340 ? Math.min(66, W * 0.15) : 0;
     const tpX = side ? padX + side : Math.max(4, Math.max(sal, sar) + 4);
-    const tpTop = side ? padTop : 5;
+    const tpTop = side ? padTop : Math.max(5, foldPad);
     const tpBot = side ? padBot : Math.max(4, sab * 0.45);
     const tw = side ? aw - 2 * side : W - 2 * tpX;
     const th = H - tpTop - tpBot;
@@ -2367,6 +2389,7 @@ function logDictation() {
 }
 
 /** The app's own Tailscale (Settings › Connection): its state, as the app reports it. */
+native?.call({ t: 'fold' }).then((f) => window.duoFold(f)).catch(() => {}); // an older app doesn't know it
 window.duoTailnet = (t) => {
   tailnet = t;
   if (sheet.isOpen) sheet.update(sheetInfo());

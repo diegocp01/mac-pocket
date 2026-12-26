@@ -905,6 +905,10 @@ html.native-video #screen { visibility: hidden; }
   animation: sheet-in .28s cubic-bezier(.2, .8, .2, 1);
 }
 #sheet[hidden] { display: none; }
+/* iPhone Duo held like a book (main.js, foldNow): the settings are its right page, clear of the fold. */
+#app.book #sheet { padding-left: var(--fold-end); }
+#app.book .panel { --side: max(var(--sar), 4px); }
+#app.book #overlay { box-sizing: border-box; padding-left: var(--fold-end); }
 @keyframes sheet-in { from { transform: translateY(6%); opacity: 0; } }
 
 .panel {

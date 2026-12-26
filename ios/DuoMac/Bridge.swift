@@ -24,6 +24,22 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
         }
     }
 
+    /// The iPhone Duo's fold, for the page's layout (window.duoFold in main.js). It asks when it opens, and
+    /// is told of every change; nil on any other iPhone.
+    var fold: Fold? {
+        didSet {
+            guard fold != oldValue, let data = try? JSONSerialization.data(withJSONObject: foldInfo()),
+                  let json = String(data: data, encoding: .utf8) else { return }
+            web?.evaluateJavaScript("window.duoFold && window.duoFold(\(json))")
+        }
+    }
+
+    private func foldInfo() -> [String: Any] {
+        guard let f = fold, let size = web?.bounds.size else { return [:] }
+        return ["vertical": f.vertical, "active": f.active, "w": size.width, "h": size.height,
+                "start": f.vertical ? f.frame.minX : f.frame.minY, "end": f.vertical ? f.frame.maxX : f.frame.maxY]
+    }
+
     /// Tells the page (Settings › Connection) how the app's own Tailscale is doing.
     func tailnetChanged() {
         web?.evaluateJavaScript("window.duoTailnet && window.duoTailnet(\(Self.tailnetJSON()))")
@@ -305,6 +321,9 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
                 self?.onPocketUI?(m)
             }
             replyHandler(nil, nil)
+
+        case "fold":
+            replyHandler(foldInfo(), nil)
 
         case "find-mac":
             let port = UInt16(clamping: m["port"] as? Int ?? 8892)

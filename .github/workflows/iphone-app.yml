@@ -1,0 +1,51 @@
+# The iPhone app builds with the iPhone Duo's SDK and opens on its simulator, and still builds with Xcode 26.
+name: iPhone app
+on:
+  pull_request:
+    paths: ['ios/**', '.github/workflows/iphone-app.yml']
+permissions:
+  contents: read
+concurrency:
+  group: iphone-app-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [xcode-27, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - name: Newest Xcode 27, where there is one
+        run: |
+          x=$(ls -d /Applications/Xcode_27.*.app 2>/dev/null | sort -V | tail -1)
+          [ -z "$x" ] || echo "DEVELOPER_DIR=$x/Contents/Developer" >> "$GITHUB_ENV"
+      - name: Build for the simulator
+        run: |
+          xcodebuild -version
+          mkdir -p build
+          xcodebuild -project ios/DuoMac.xcodeproj -scheme DuoMac -configuration Release -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build/ios ARCHS=arm64 CODE_SIGNING_ALLOWED=NO \
+            build > build/log.txt 2>&1 || { grep -E 'error:' build/log.txt | sort -u; tail -20 build/log.txt; exit 1; }
+          grep -E '/ios/.*warning:' build/log.txt | sort -u || true
+          echo "Fold support: $(grep -c 'DUO_FOLD ' build/log.txt) compile lines"
+      - name: Open it on the iPhone Duo
+        if: matrix.os == 'xcode-27'
+        run: |
+          id=$(xcrun simctl list devices available | sed -nE 's/^ *iPhone Duo \(([0-9A-F-]{36})\).*/\1/p' | tail -1)
+          [ -n "$id" ] || { xcrun simctl list devices available; exit 1; }
+          xcrun simctl boot "$id"; xcrun simctl bootstatus "$id" -b
+          xcrun simctl install "$id" build/ios/Build/Products/Release-iphonesimulator/MacPocket.app
+          xcrun simctl launch --console-pty "$id" com.macpocket.phone > build/app.txt 2>&1 &
+          sleep 40
+          cat build/app.txt
+          xcrun simctl io "$id" screenshot --display=1 build/iphone-duo.png # the cover screen: simctl can't unfold it
+          xcrun simctl spawn "$id" launchctl list | grep com.macpocket.phone # still running
+      - uses: actions/upload-artifact@v5
+        if: matrix.os == 'xcode-27' && always()
+        with:
+          name: iphone-duo
+          path: build/iphone-duo.png
+          if-no-files-found: ignore

@@ -79,6 +79,7 @@ The Home Screen web app works on its own. A native iPhone app (`ios/`) wraps the
 - video decoded natively at up to 120 fps on ProMotion screens;
 - dictation, a shared clipboard and an in-app QR scanner;
 - Tailscale built in, so the iPhone's VPN can stay off.
+- on an iPhone Duo, a layout that follows the real fold: keys and buttons stay off it, and held like a book the settings are the right page (build it with Xcode 27.1 or later; older versions still build the app, without this).
 
 To install it you need Xcode with your Apple ID added (a free account works) and the iPhone plugged in once with Developer Mode on. Then run:
 
