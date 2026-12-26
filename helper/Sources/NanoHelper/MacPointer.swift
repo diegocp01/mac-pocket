@@ -58,12 +58,20 @@ final class PointerEcho {
 /// Mac's resolution, its size and hot spot in points. Checked ~15 times a second. main thread
 final class MacPointer {
     private var timer: Timer?
-    private var lastPNG: Data?
+    private var last: Look?
+
+    /// What the pointer looks like, cheap to compare: making a PNG 15 times a second only to find it's the same
+    /// one kept the main thread busy for nothing.
+    private struct Look: Equatable {
+        let pixels: Data
+        let width: Int, height: Int
+        let size: NSSize, hotSpot: NSPoint
+    }
     private var send: (([String: Any]) -> Void)?
 
     func start(_ send: @escaping ([String: Any]) -> Void) {
         self.send = send
-        lastPNG = nil
+        last = nil
         timer?.invalidate()
         timer = Timer.scheduledTimer(withTimeInterval: 1.0 / 15, repeats: true) { [weak self] _ in self?.check() }
         check()
@@ -79,9 +87,10 @@ final class MacPointer {
         guard let cursor = NSCursor.currentSystem else { return }
         let image = cursor.image
         guard let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return }
-        let rep = NSBitmapImageRep(cgImage: cg)
-        guard let png = rep.representation(using: .png, properties: [:]), png != lastPNG else { return }
-        lastPNG = png
+        guard let pixels = cg.dataProvider?.data as Data? else { return }
+        let look = Look(pixels: pixels, width: cg.width, height: cg.height, size: image.size, hotSpot: cursor.hotSpot)
+        guard look != last, let png = NSBitmapImageRep(cgImage: cg).representation(using: .png, properties: [:]) else { return }
+        last = look
         send?(["t": "cursor", "img": png.base64EncodedString(), "w": image.size.width, "h": image.size.height,
                "hx": cursor.hotSpot.x, "hy": cursor.hotSpot.y])
     }
