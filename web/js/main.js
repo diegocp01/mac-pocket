@@ -1657,7 +1657,7 @@ function onAuthed(m) {
     remoteLog('info', [`layout: inner ${innerWidth}×${innerHeight} screen ${window.screen.width}×${window.screen.height} app ${app.clientHeight} ` +
       `vv ${Math.round(visualViewport?.height || 0)} sat ${sa.top} sab ${sa.bottom} ` +
       `deck→${r('#deck')} trackpad→${r('#trackpad')}`]);
-    remoteLog('info', [`hello from ${navigator.platform} ${innerWidth}×${innerHeight}@${devicePixelRatio}x ` +
+    remoteLog('info', [`hello from page ${PAGE_BUILD} on ${navigator.platform} ${innerWidth}×${innerHeight}@${devicePixelRatio}x ` +
       `${navigator.standalone ? 'home-screen app' : 'browser'} · ${navigator.userAgent.replace(/^Mozilla\/5.0 /, '')}`]);
   }, Math.max(0, 800 - performance.now()));
   if (fatal) return;
@@ -1923,7 +1923,8 @@ link = new Link({
 });
 
 function nanoRequest() {
-  return { on: settings.macDisplay === 'nano' && !isRemote(), size: settings.nanoSize };
+  // chosen: it's off unless turned on here (older pages asked for it by themselves, and the Mac ignores those)
+  return { on: settings.macDisplay === 'nano' && !isRemote(), chosen: true, size: settings.nanoSize };
 }
 
 function sendHello() {

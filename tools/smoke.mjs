@@ -55,8 +55,8 @@ class Phone {
   async notice(code) {
     return until(`notice ${code}`, () => { const i = this.got.findIndex((m) => m.t === 'notice' && m.code === code); return i >= 0 && this.got.splice(i, 1)[0]; });
   }
-  hello(box, codec, duo = true) {
-    this.send({ t: 'hello', v: 1, box, q: 'balanced', nano: { on: duo, size: 'default' }, codec, fps: 60 });
+  hello(box, codec, duo = { on: true, chosen: true }) {
+    this.send({ t: 'hello', v: 1, box, q: 'balanced', nano: { ...duo, size: 'default' }, codec, fps: 60 });
   }
   async streams(type, what) { const n = this.frames[type]; await until(what, () => this.frames[type] >= n + 20); }
   close() { clearInterval(this.ping); this.ws.close(); }
@@ -93,19 +93,19 @@ try {
     await until('video or JPEG goes on', (n = a.frames[1] + a.frames[3]) => sleep(500).then(() => a.frames[1] + a.frames[3] > n));
     // Not tried again by itself (folding, reconnecting), only when a size is picked; then it stays.
     a.got.length = 0;
-    a.send({ t: 'nano', on: true, size: 'default', box: [1280, 1800] });
+    a.send({ t: 'nano', on: true, chosen: true, size: 'default', box: [1280, 1800] });
     if ((await a.next('config')).nano) throw new Error('tried the Duo display again by itself');
     await a.notice('nano-paused');
-    a.send({ t: 'nano', on: true, size: 'more', box: [1280, 1800] });
+    a.send({ t: 'nano', on: true, chosen: true, size: 'more', box: [1280, 1800] });
     if (!(await a.next('config')).nano) throw new Error('picking a size didn\'t bring the Duo display back');
-    a.send({ t: 'nano', on: true, size: 'more', box: [1800, 1280] });
+    a.send({ t: 'nano', on: true, chosen: true, size: 'more', box: [1800, 1280] });
     if (!(await a.next('config')).nano) throw new Error('turning the phone lost the Duo display');
     await until('sideways', () => { const [w, h] = a.size.split('x').map(Number); return w > h; });
   } else {
     a.hello([1800, 1280], 'jpeg');
     if (!(await a.next('config')).nano) throw new Error('no Duo display');
     await a.streams(1, 'JPEG frames');
-    a.send({ t: 'nano', on: true, size: 'default', box: [1280, 1800] });
+    a.send({ t: 'nano', on: true, chosen: true, size: 'default', box: [1280, 1800] });
     await a.next('config');
     await until('turned upright', () => { const [w, h] = a.size.split('x').map(Number); return h > w; });
     a.send({ t: 'codec', c: 'h264' });
@@ -123,12 +123,20 @@ try {
     a.close();
     await b.next('config');
     await b.streams(1, 'frames after reconnecting');
-    // What the phone asks for by default: the Mac's own screen, in its own shape.
-    b.hello([1800, 1280], 'jpeg', false);
-    const own = await b.next('config');
-    if (own.nano) throw new Error('a Duo display nobody asked for');
-    if (own.display.pt[0] !== 1512 || own.display.pt[1] !== 982) throw new Error(`the Mac's screen changed size: ${own.display.pt}`);
-    await b.streams(1, 'frames of the Mac\'s own screen');
+    // The Mac's own screen, in its own shape: what the phone asks for by default, and what a page from before
+    // that (it asks for the Duo display by itself) gets too, also when the phone turns.
+    const ownScreen = async (what) => {
+      const c = await b.next('config');
+      if (c.nano) throw new Error(`${what}: a Duo display nobody asked for`);
+      if (c.display.pt[0] !== 1512 || c.display.pt[1] !== 982) throw new Error(`${what}: the Mac's screen changed size: ${c.display.pt}`);
+      await b.streams(1, what);
+    };
+    b.hello([1800, 1280], 'jpeg', { on: false, chosen: true });
+    await ownScreen('the Mac\'s own screen');
+    b.hello([1800, 1280], 'jpeg', { on: true });
+    await ownScreen('the same with an old page');
+    b.send({ t: 'nano', on: true, size: 'default', box: [1280, 1800] });
+    await ownScreen('the same with an old page, turned');
     phone = b;
   }
 

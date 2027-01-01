@@ -447,7 +447,12 @@ final class Session {
 
     private func readNano(_ v: Any?) {
         guard let n = v as? [String: Any] else { return }
-        nanoOn = (n["on"] as? Bool) ?? false
+        // `chosen`: turned on by hand. Pages from before it was off by default ask for the Duo display by
+        // themselves, and a phone can go on showing its stored old page for a while after an update: the
+        // Mac's screen must not change size for those.
+        let on = (n["on"] as? Bool) ?? false, chosen = (n["chosen"] as? Bool) ?? false
+        if on && !chosen { Log.info("📱 \(clientName): an older page asked for the Duo display: keeping the Mac's own screen") }
+        nanoOn = on && chosen
         if let size = n["size"] as? String, ["large", "default", "more"].contains(size) { nanoSize = size }
     }
 
