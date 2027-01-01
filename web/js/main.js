@@ -203,7 +203,15 @@ const keyboard = new Keyboard($('#keyboard'), $('#keypop'), {
     else if (id === 'settings') sheet.isOpen ? sheet.close() : openSheet();
     else if (id === 'trackpad' || view().layout !== 'keyboard') setLayoutFromDock(id); // (Keyboard layout: already on the keys)
   },
-  onLock() { if (overlay.className === 'hidden') lockPhone(); }, // not while signing in or pairing
+  /** Like the lock key on a Mac's keyboard: macOS's own Lock Screen shortcut (⌃⌘Q, wherever this layout has
+   *  the Q), without any other modifier that's on. The lock screen shows here, to type the password. */
+  onLock() {
+    if (overlay.className !== 'hidden') return; // not while signing in or pairing
+    const c = keyboard.codeFor('q')?.code ?? 0x0C, mod = MOD.control | MOD.command;
+    sendNow({ t: 'k', c, d: 1, mod });
+    sendNow({ t: 'k', c, d: 0, mod });
+    keyboard.consumeLatched(); // the password's first letter is plain
+  },
   onIOSKeyboard() { openIOSKeyboard(); },
   feedback(kind) {
     sound.click(kind);

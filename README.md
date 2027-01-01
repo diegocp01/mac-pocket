@@ -118,7 +118,7 @@ Duo Mac lives in the **menu bar**. Its panel shows the connected iPhone and the 
 **Keyboard**: labelled with your Mac's actual layout (ANSI or ISO).
 
 - Hold ⌘ and tap C, or tap ⌘ then C (one-shot). Double-tap a modifier to lock it.
-- The top row has **esc**, then **Keys**, **Pad**, **Mic** and **Settings**, then a **lock** (top right, where a MacBook's is) that locks MacPocket: opening it again takes your passkey or PIN. Hold **fn/🌐** for F1–F12, Home/End/Page Up/Page Down and forward delete.
+- The top row has **esc**, then **Keys**, **Pad**, **Mic** and **Settings**, then a **lock** (top right, where a MacBook's is) that locks the Mac's screen. The lock screen shows on the iPhone, where you can type the Mac's password. Hold **fn/🌐** for F1–F12, Home/End/Page Up/Page Down and forward delete.
 - A Bluetooth keyboard paired with the iPhone types on the Mac too.
 
 **Settings** (top row), in this order: layout (Laptop: keyboard and trackpad; Keyboard; Trackpad: just a big trackpad; Screen only, touched directly or as a trackpad), the screen/keyboard split (automatic, or set by hand), touching the screen, Space Black or Silver, the floating buttons; the Duo display (on or off), desktop size, top edge, quality (Fast / Balanced / Sharp); tracking and scroll speed, natural scrolling; the keyboard's top row; sound and haptics (one volume for all clicks); dictation and the shared clipboard (iPhone app); security; connection and stats; *Reset all settings*.

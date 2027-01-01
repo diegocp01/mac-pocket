@@ -301,7 +301,7 @@ export class Keyboard {
         el.classList.add('lock');
         el.innerHTML = LOCK;
         el.setAttribute('role', 'button');
-        el.setAttribute('aria-label', 'Lock MacPocket');
+        el.setAttribute('aria-label', 'Lock the Mac’s screen');
         break;
       case 'arrow':
         el.classList.add('arrow');
