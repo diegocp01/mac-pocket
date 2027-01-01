@@ -9,7 +9,7 @@ import { addHapticSwitch, haptic } from './haptics.js';
 const SVG = (body, vb = '0 0 24 24') =>
   `<svg viewBox="${vb}" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
 
-const DOCK_ICONS = {
+export const DOCK_ICONS = {
   laptop: SVG(
     '<rect x="2.5" y="5.5" width="19" height="13" rx="2.8"/>' +
     '<path d="M6 9.5h1M9.5 9.5h1M13 9.5h1M16.5 9.5h1M6.5 12.5h1M10 12.5h1M13.5 12.5h1M16.5 12.5h1M8 15.5h8"/>'
@@ -47,6 +47,7 @@ export class PocketDock {
     this.cb = cb;
     this.state = {
       visible: false,
+      inKeys: false, // the keyboard's top row has the controls: no floating bar
       layout: settings.layout,
       screenOnly: false,
       sideways: false,
@@ -231,7 +232,7 @@ export class PocketDock {
 
   render() {
     const s = this.state;
-    const showDock = s.visible && settings.pocketDock !== false;
+    const showDock = s.visible && !s.inKeys && settings.pocketDock !== false;
     this.el.hidden = !showDock;
     this.el.classList.toggle('collapsed', !!s.collapsed);
     this.el.classList.toggle('align-left', s.align === 'left');

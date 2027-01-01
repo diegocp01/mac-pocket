@@ -6,6 +6,7 @@
 // is F1–F12 and the arrows Home/End/Page Up/Down.
 import { settings } from './settings.js';
 import { addHapticSwitch } from './haptics.js';
+import { DOCK_ICONS } from './pocketdock.js';
 import { appKeysFor, MAX_APP_KEYS, ICONS as APP_ICONS } from './appkeys.js';
 
 export const MOD = { shift: 1, control: 2, option: 4, command: 8 };
@@ -75,6 +76,16 @@ const ICONS = {
   touchid: svg('<path stroke-linejoin="round" d="M12.95 6.79L14.62 7L14.62 9L12.95 9.21L12.36 10.65L13.39 11.98L11.98 13.39L10.65 12.36L9.21 12.95L9 14.62L7 14.62L6.79 12.95L5.35 12.36L4.02 13.39L2.61 11.98L3.64 10.65L3.05 9.21L1.38 9L1.38 7L3.05 6.79L3.64 5.35L2.61 4.02L4.02 2.61L5.35 3.64L6.79 3.05L7 1.38L9 1.38L9.21 3.05L10.65 3.64L11.98 2.61L13.39 4.02L12.36 5.35Z"/><circle cx="8" cy="8" r="2.1"/>'), // settings (where a MacBook has Touch ID)
 };
 
+const LOCK = svg('<rect x="3.6" y="7" width="8.8" height="6.6" rx="1.5" fill="currentColor"/><path d="M5.4 7V5a2.6 2.6 0 0 1 5.2 0v2"/>');
+
+// The controls between esc and the lock (the floating bar's, pocketdock.js).
+const CONTROLS = [
+  { id: 'laptop', icon: 'laptop', label: 'Keys', aria: 'Keyboard and mini trackpad' },
+  { id: 'trackpad', icon: 'trackpad', label: 'Pad', aria: 'Full-size trackpad' },
+  { id: 'mic', icon: 'mic', label: 'Mic', aria: 'iPhone microphone' },
+  { id: 'settings', icon: 'settings', label: 'Settings', aria: 'Settings' },
+];
+
 const escapeHTML = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
 function rows(iso) {
@@ -85,7 +96,8 @@ function rows(iso) {
   for (let n = 1; n <= 12; n++) fnRow.push({ c: F_CODES[n], w: 1, kind: 'fn', n });
   // The app in front's keys (appkeys.js) share the 12 keys' room; fn swaps in F1–F12.
   for (let i = 0; i < MAX_APP_KEYS; i++) fnRow.push({ c: -1, w: 1, kind: 'appk', slot: i });
-  fnRow.push({ c: -1, w: 1, kind: 'power' });
+  for (const control of CONTROLS) fnRow.push({ c: -1, w: 3, kind: 'control', control });
+  fnRow.push({ c: -1, w: 1, kind: 'power' }, { c: -1, w: 1, kind: 'lock' });
   return [
     fnRow,
     [K(iso ? 0x0A : 0x32), K(0x12), K(0x13), K(0x14), K(0x15), K(0x17), K(0x16), K(0x1A), K(0x1C), K(0x19), K(0x1D),
@@ -119,6 +131,7 @@ export class Keyboard {
     this.mods = { shift: newMod(), control: newMod(), option: newMod(), command: newMod(), fn: newMod() };
     this.popKey = null;
     this.appKeys = appKeysFor(null);
+    this.controls = { on: false }; // setControls
 
     root.addEventListener('pointerdown', (e) => {
       const el = e.target.closest('.key');
@@ -139,7 +152,11 @@ export class Keyboard {
       const k = this.touches.get(e.pointerId);
       if (!k) return;
       this.touches.delete(e.pointerId);
-      this.release(k, e.type !== 'pointerup');
+      // Slid off a control before letting go: changed your mind.
+      const r = k.el.getBoundingClientRect();
+      const off = (k.kind === 'control' || k.kind === 'lock')
+        && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom);
+      this.release(k, e.type !== 'pointerup' || off);
     };
     root.addEventListener('pointerup', end);
     root.addEventListener('pointercancel', end);
@@ -178,6 +195,34 @@ export class Keyboard {
     this.renderMods();
     this.renderFnRow();
     this.renderAppKeys();
+    this.renderControls();
+  }
+
+  /** The top row as MacPocket's controls and a lock, instead of the app's keys and the settings key:
+   *  { on, layout, micEnabled, micLive, micInstalled }. */
+  setControls(state) {
+    this.controls = state;
+    this.renderControls();
+    this.renderFnRow();
+  }
+
+  renderControls() {
+    const s = this.controls;
+    for (const k of this.keys) {
+      if (k.kind !== 'control') continue;
+      const { id } = k.control, mic = id === 'mic';
+      const active = id === 'trackpad' ? s.layout === 'trackpad' : id === 'laptop' && s.layout !== 'trackpad';
+      k.el.classList.toggle('active', active);
+      k.el.classList.toggle('armed', mic && !!s.micEnabled && !s.micLive);
+      k.el.classList.toggle('live', mic && !!s.micLive);
+      k.el.classList.toggle('missing', mic && s.micInstalled === false);
+      if (id !== 'settings') k.el.setAttribute('aria-pressed', String(mic ? !!s.micEnabled : active));
+    }
+  }
+
+  /** The key that opens the settings, in the top row as it is now. */
+  settingsKey() {
+    return this.keys.find((k) => (this.controls.on ? k.control?.id === 'settings' : k.kind === 'power'))?.el;
   }
 
   /** The Mac switched apps: the top row shows the new one's keys (in place: a key held down stays down). */
@@ -245,6 +290,18 @@ export class Keyboard {
       case 'power':
         el.classList.add('power');
         el.innerHTML = ICONS.touchid;
+        break;
+      case 'control':
+        el.classList.add('control');
+        el.innerHTML = `${DOCK_ICONS[k.control.icon]}<span class="cl">${k.control.label}</span>`;
+        el.setAttribute('role', 'button');
+        el.setAttribute('aria-label', k.control.aria);
+        break;
+      case 'lock':
+        el.classList.add('lock');
+        el.innerHTML = LOCK;
+        el.setAttribute('role', 'button');
+        el.setAttribute('aria-label', 'Lock MacPocket');
         break;
       case 'arrow':
         el.classList.add('arrow');
@@ -330,7 +387,9 @@ export class Keyboard {
   renderFnRow() {
     const standard = settings.fnStandard ? !this.active('fn') : this.active('fn');
     for (const k of this.keys) if (k.kind === 'fn') k.el.classList.toggle('flabel', standard);
-    this.fnRowEl?.classList.toggle('apps', !standard);
+    this.fnRowEl?.classList.toggle('apps', !standard && !this.controls.on);
+    this.fnRowEl?.classList.toggle('controls', !standard && this.controls.on);
+    this.fnRowEl?.classList.toggle('locks', this.controls.on);
   }
 
   renderMods() {
@@ -400,6 +459,10 @@ export class Keyboard {
         this.cb.feedback?.('mod');
         this.cb.onPower?.();
         return;
+      case 'control':
+      case 'lock':
+        this.cb.feedback?.('mod'); // it acts when let go: the keyboard may leave the screen
+        return;
       case 'fn':
         this.pressFn(k);
         return;
@@ -448,6 +511,12 @@ export class Keyboard {
       }
       case 'caps':
       case 'power':
+        return;
+      case 'control':
+        if (!cancelled) this.cb.onControl?.(k.control.id);
+        return;
+      case 'lock':
+        if (!cancelled) this.cb.onLock?.();
         return;
       default:
         if (k.down) {

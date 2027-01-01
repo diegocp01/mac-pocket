@@ -198,6 +198,12 @@ const keyboard = new Keyboard($('#keyboard'), $('#keypop'), {
     else sendNow({ t: 'act', a });
   },
   onPower() { sheet.isOpen ? sheet.close() : openSheet(); },
+  onControl(id) {
+    if (id === 'mic') toggleMicFromDock();
+    else if (id === 'settings') sheet.isOpen ? sheet.close() : openSheet();
+    else if (id === 'trackpad' || view().layout !== 'keyboard') setLayoutFromDock(id); // (Keyboard layout: already on the keys)
+  },
+  onLock() { if (overlay.className === 'hidden') lockPhone(); }, // not while signing in or pairing
   onIOSKeyboard() { openIOSKeyboard(); },
   feedback(kind) {
     sound.click(kind);
@@ -535,17 +541,7 @@ const sheet = new Sheet($('#sheet'), {
     setOverlay('error', 'Session ended', 'Your Mac is back to normal.', 'Reconnect');
   },
   display: (i) => { screen.resetZoom(); link.send({ t: 'display', i }); },
-  lock: () => {
-    sheet.close();
-    keyboard.releaseAll();
-    trackpad.reset();
-    link.send({ t: 'rel' });
-    link.send({ t: 'lock' }); // the Mac forgets the unlock and hangs up; reconnecting asks for passkey
-    setTicket('');
-    authed = false;
-    updateAwake();
-    showAuth('Locked', '');
-  },
+  lock: () => lockPhone(),
   changePin: () => { sheet.close(); askPin('change'); },
   touchIdSpot: () => { sheet.close(); setSetting('touchId', ''); showTouchId(true); },
   forget: () => {
@@ -557,6 +553,18 @@ const sheet = new Sheet($('#sheet'), {
     showPairing();
   },
 });
+
+function lockPhone() {
+  sheet.close();
+  keyboard.releaseAll();
+  trackpad.reset();
+  link.send({ t: 'rel' });
+  link.send({ t: 'lock' }); // the Mac forgets the unlock and hangs up; reconnecting asks for passkey
+  setTicket('');
+  authed = false;
+  updateAwake();
+  showAuth('Locked', '');
+}
 
 function sheetInfo() {
   return {
@@ -574,7 +582,7 @@ function openSheet() {
   refreshMacs();
   sheet.update(sheetInfo());
   sheet.open();
-  powerKey()?.classList.remove('attn');
+  for (const k of document.querySelectorAll('#keyboard .attn')) k.classList.remove('attn');
   syncPocketDock();
 }
 
@@ -622,6 +630,13 @@ const pocketDock = new PocketDock(pocketDockEl, micLivePillEl, {
   onFeedback: () => { sound.click('mod', 'pad'); haptic('select'); },
 });
 
+/** With a keyboard, its top row has the controls (Keys, Pad, Mic, Settings) and the floating bar stays off
+ *  the Mac's screen; unless that row is set to F1–F12. Remote keeps the app's shortcuts there. */
+function controlsInKeys() {
+  const l = view().layout;
+  return (l === 'laptop' || l === 'keyboard') && !settings.fnStandard;
+}
+
 function pocketDockVisible() {
   const shotHidden = !$('#shot') || $('#shot').hidden;
   const isTyping = document.activeElement === $('#ios-input');
@@ -639,6 +654,7 @@ function syncNativePocket(levelOnly = false) {
   native.call({
     t: 'pocket-ui',
     visible: pocketDockVisible() && settings.pocketDock !== false,
+    inKeys: controlsInKeys(),
     layout: v.layout,
     micEnabled: !!settings.mic,
     micLive: micRunning,
@@ -656,16 +672,21 @@ function syncNativePocket(levelOnly = false) {
 let micRef = null;
 function syncPocketDock() {
   const v = view();
-  const visible = pocketDockVisible();
+  const visible = pocketDockVisible(), inKeys = controlsInKeys();
+  const micState = {
+    micEnabled: !!settings.mic,
+    micLive: !!micRef?.running,
+    micInstalled: cfg?.mic ? !!cfg.mic.installed : true,
+  };
+  keyboard.setControls({ on: inKeys, layout: v.layout, ...micState });
   pocketDock.update({
     visible,
+    inKeys,
     layout: v.layout,
     screenOnly: v.layout === 'screen',
     sideways: sideways || foldedOpen,
-    micEnabled: !!settings.mic,
-    micLive: !!micRef?.running,
     micStarting,
-    micInstalled: cfg?.mic ? !!cfg.mic.installed : true,
+    ...micState,
   });
   if (v.layout === 'trackpad' && pocketShy) {
     pocketShy = false;
@@ -699,14 +720,13 @@ window.macPocketCommand = (cmd) => {
   }
 };
 
-const powerKey = () => document.querySelector('#keyboard .key.power');
-if (!settings.sheetSeen) powerKey()?.classList.add('attn');
+if (!settings.sheetSeen) keyboard.settingsKey()?.classList.add('attn');
 
 /** Once per launch, a moment after the Mac appears: light up the ⚙︎ key and label it, then fade away. */
 let tipShown = false;
 function settingsTip(tries = 0) {
   if (tipShown || sheet.isOpen || settings.pocketDock !== false) return;
-  const key = powerKey();
+  const key = keyboard.settingsKey();
   const ready = app.classList.contains('live') && overlay.className === 'hidden' && key?.offsetParent;
   if (!ready) { if (tries < 5) setTimeout(() => settingsTip(tries + 1), 1000); return; }
   tipShown = true;
@@ -715,10 +735,11 @@ function settingsTip(tries = 0) {
   tip.textContent = 'Settings';
   app.appendChild(tip);
   const k = key.getBoundingClientRect(), a = app.getBoundingClientRect();
-  const right = a.right - k.right;
+  const over = Math.max(0, (k.width - tip.offsetWidth) / 2); // a key wider than the label: centered over it
+  const right = a.right - k.right + over;
   tip.style.right = `${right}px`;
   tip.style.top = `${k.top - a.top - tip.offsetHeight - 9}px`;
-  tip.style.setProperty('--arrow-right', `${Math.max(6, k.width / 2 - 5)}px`);
+  tip.style.setProperty('--arrow-right', `${Math.max(6, k.width / 2 - over - 5)}px`);
   key.classList.add('spot');
   requestAnimationFrame(() => tip.classList.add('on'));
   setTimeout(() => {
@@ -1079,7 +1100,7 @@ onSetting((k, v) => {
   }
   if (k === 'macSound') { link.send({ t: 'sound', on: macSoundOn(), codec: soundCodec() }); if (!macSoundOn()) speaker.stop(); }
   if (k === 'stats') statsEl.hidden = !v;
-  if (k === 'fnStandard') keyboard.renderFnRow();
+  if (k === 'fnStandard') { syncPocketDock(); keyboard.renderFnRow(); }
   if (k === 'toolButtons') { renderToolKeys(); layout(); }
   if (k === 'padButtons' || k === 'pocketDock' || k === 'dockAlign' || k === 'dockCollapsed') { layout(); syncPocketDock(); }
   if ((k === 'macDisplay' || k === 'nanoSize') && !isRemote()) {
