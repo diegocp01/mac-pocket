@@ -55,8 +55,8 @@ class Phone {
   async notice(code) {
     return until(`notice ${code}`, () => { const i = this.got.findIndex((m) => m.t === 'notice' && m.code === code); return i >= 0 && this.got.splice(i, 1)[0]; });
   }
-  hello(box, codec) {
-    this.send({ t: 'hello', v: 1, box, q: 'balanced', nano: { on: true, size: 'default' }, codec, fps: 60 });
+  hello(box, codec, duo = true) {
+    this.send({ t: 'hello', v: 1, box, q: 'balanced', nano: { on: duo, size: 'default' }, codec, fps: 60 });
   }
   async streams(type, what) { const n = this.frames[type]; await until(what, () => this.frames[type] >= n + 20); }
   close() { clearInterval(this.ping); this.ws.close(); }
@@ -123,6 +123,12 @@ try {
     a.close();
     await b.next('config');
     await b.streams(1, 'frames after reconnecting');
+    // What the phone asks for by default: the Mac's own screen, in its own shape.
+    b.hello([1800, 1280], 'jpeg', false);
+    const own = await b.next('config');
+    if (own.nano) throw new Error('a Duo display nobody asked for');
+    if (own.display.pt[0] !== 1512 || own.display.pt[1] !== 982) throw new Error(`the Mac's screen changed size: ${own.display.pt}`);
+    await b.streams(1, 'frames of the Mac\'s own screen');
     phone = b;
   }
 

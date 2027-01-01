@@ -50,6 +50,7 @@ final class AppModel: ObservableObject {
     @Published var setUpBefore = false
     /// `tailscaleProblem` has lasted a while (AppDelegate): one failed check isn't worth a warning.
     @Published var reachTrouble = false
+    @Published var update = Updater.State.idle
 }
 
 /// Things the window's buttons do.
@@ -99,7 +100,9 @@ struct StatusActions {
             // Our launcher app owns the permissions; reopen it after we've quit.
             let p = Process()
             p.executableURL = URL(fileURLWithPath: "/bin/sh")
-            p.arguments = ["-c", "sleep 1; /usr/bin/open \"$0\"", launcher]
+            // It goes once we have; opened while it's still there, it would only come to the front.
+            p.arguments = ["-c", "i=0; while kill -0 \"$1\" 2>/dev/null && [ $i -lt 75 ]; do sleep 0.2; i=$((i+1)); done; /usr/bin/open \"$0\"",
+                           launcher, "\(getppid())"]
             try? p.run()
         } else if let exe = Bundle.main.executableURL {
             let p = Process()
@@ -108,6 +111,20 @@ struct StatusActions {
             try? p.run()
         }
         exit(0)
+    }
+
+    func checkForUpdates() { core.updater.run() }
+    func openUpdateLog() { NSWorkspace.shared.open(Updater.logFile) }
+
+    /// The installed version is a commit GitHub doesn't have: replacing it could lose someone's own changes.
+    func confirmReplacingLocalBuild() -> Bool {
+        let a = NSAlert()
+        a.messageText = "Replace this version with the one on GitHub?"
+        a.informativeText = "This MacPocket was built from changes that aren't on GitHub, so it can't tell which is newer. Your project folder isn't touched."
+        a.addButton(withTitle: "Install from GitHub")
+        a.addButton(withTitle: "Cancel")
+        NSApp.activate()
+        return a.runModal() == .alertFirstButtonReturn
     }
 
     func copyLink() {
@@ -329,6 +346,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItem = StatusItemController(core: core) { [weak self] section in
             if let section { self?.showSettings(section) } else { self?.showGuide() }
         }
+        let actions = StatusActions(core: core)
+        core.updater.onChange = { [core] in core.model.update = $0 }
+        core.updater.confirmReplace = { actions.confirmReplacingLocalBuild() }
+        core.updater.restart = { actions.relaunch() }
         core.onPairingRequest = { [weak self] in self?.showApproval() }
         watchers = [
             core.model.$pairing.map { $0 == nil }.removeDuplicates().receive(on: RunLoop.main)
@@ -561,6 +582,12 @@ enum UISnapshot {
             core.model.fps = 58
             core.model.kbps = 640
             core.model.stayReachable = true
+        }
+        switch env["NANO_SNAPSHOT_UPDATE"] {
+        case "working": core.model.update = .working("Building the update… (a minute or two)")
+        case "latest": core.model.update = .upToDate
+        case "failed": core.model.update = .failed("The update couldn't be built, so this version stays. Details are in the update log.")
+        default: break
         }
         // A Mac set up before, with one thing failing now (the status line): port, tailscale, screen or input.
         if let p = env["NANO_SNAPSHOT_PROBLEM"] {

@@ -14,6 +14,7 @@ STAGE="build/package/MacPocket Installer"
 rm -rf build/package
 mkdir -p "$STAGE/payload"
 cp "build/.bin/MacPocket" "$STAGE/payload/MacPocket"
+[ ! -f build/version.txt ] || cp build/version.txt "$STAGE/payload/version.txt"
 rsync -a --exclude downloads/ web/ "$STAGE/payload/web/"
 rsync -a build/MacPocketMicrophone.driver/ "$STAGE/payload/MacPocketMicrophone.driver/"
 # No NanoHelperPath in the packaged app: it would be this Mac's build folder (and its owner's name).
@@ -37,6 +38,8 @@ mv -f "$INSTALL/.bin/MacPocket.new" "$INSTALL/.bin/MacPocket"
 [ -L "$INSTALL/MacPocket" ] || { rm -f "$INSTALL/MacPocket"; ln -s ".bin/MacPocket" "$INSTALL/MacPocket"; }
 rsync -a --delete payload/web/ "$INSTALL/web/"
 rsync -a --delete payload/MacPocketMicrophone.driver/ "$INSTALL/MacPocketMicrophone.driver/"
+# The version, for "Check for Updates…" in the menu.
+if [ -f payload/version.txt ]; then cp payload/version.txt "$INSTALL/version.txt"; else rm -f "$INSTALL/version.txt"; fi
 
 APP="/Applications/MacPocket.app"
 [ -d "$APP" ] || [ -w /Applications ] || { APP="$HOME/Applications/MacPocket.app"; mkdir -p "$HOME/Applications"; }

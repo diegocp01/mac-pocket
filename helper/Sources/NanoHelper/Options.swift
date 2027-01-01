@@ -66,6 +66,7 @@ struct Options {
       --display N       capture display N (0 = main display)
       --config-dir DIR  keep settings and paired devices in DIR instead of Application Support
       --lan             also answer the local network over plain http (testing; no passkey there)
+      --update          install the newest version from GitHub, if there is one, and exit
       --verbose         more logging
 
     Normally the helper listens on this Mac only, and Tailscale Serve makes it reachable from

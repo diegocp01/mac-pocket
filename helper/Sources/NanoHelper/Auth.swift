@@ -765,6 +765,7 @@ enum AuthSelfTest {
         expect(DeviceStore(dir: dir).devices.map(\.id) == ["a"], "damaged phone list restored from its copy")
         expect(DeviceStore(dir: dir).devices.map(\.id) == ["a"], "restored phone list saved")
         expect(FileManager.default.fileExists(atPath: dir.appendingPathComponent("devices.json.damaged").path), "damaged phone list kept aside")
+        Updater.selfTest { expect($1, $0) }
         print(ok ? "All auth checks passed." : "Some auth checks FAILED.")
         return ok
     }

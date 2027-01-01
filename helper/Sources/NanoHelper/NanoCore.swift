@@ -11,6 +11,7 @@ final class NanoCore {
     let store: ConfigStore
     let mac = MacInfo.current()
     let model = AppModel()
+    let updater = Updater()                 // main thread
     let server: HTTPServer
     let source: FrameSource
     let injector: InputInjector
@@ -289,6 +290,7 @@ final class NanoCore {
 
     /// main thread: the menu bar panel opened. Check, unless that was just done.
     func panelOpened() {
+        updater.panelOpened()
         refreshModel()
         if Date().timeIntervalSince(tsLastRefresh) > 10 { refreshTailscale() }
     }

@@ -324,6 +324,7 @@ struct MenuPanelView: View {
             VStack(spacing: 2) {
                 MenuRow(title: "Add iPhone…", symbol: "plus") { close(); open(.addPhone) }
                 MenuRow(title: "Settings…", symbol: "gearshape") { close(); open(.general) }
+                UpdateRow(state: model.update, actions: actions)
                 MenuRow(title: "Quit MacPocket", symbol: "power") { NSApp.terminate(nil) }
             }
         }
@@ -386,6 +387,47 @@ struct MenuPanelView: View {
                 .toggleStyle(.switch)
                 .controlSize(.small)
         }
+    }
+}
+
+/// "Check for Updates…", and how it's going.
+struct UpdateRow: View {
+    let state: Updater.State
+    let actions: StatusActions
+
+    var body: some View {
+        switch state {
+        case .idle:
+            MenuRow(title: "Check for Updates…", symbol: "arrow.down.circle", action: actions.checkForUpdates)
+        case .checking:
+            busy("Checking for updates…")
+        case .working(let what):
+            busy(what)
+        case .upToDate:
+            MenuRow(title: "MacPocket is up to date", symbol: "checkmark.circle", action: actions.checkForUpdates)
+        case .failed(let why):
+            MenuRow(title: "Check for Updates Again…", symbol: "arrow.clockwise", action: actions.checkForUpdates)
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(why).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                if FileManager.default.fileExists(atPath: Updater.logFile.path) {
+                    Button("Log", action: actions.openUpdateLog).controlSize(.small)
+                }
+            }
+            .padding(.leading, 32)
+            .padding(.trailing, 8)
+            .padding(.bottom, 4)
+        }
+    }
+
+    private func busy(_ text: String) -> some View {
+        HStack(spacing: 8) {
+            ProgressView().controlSize(.small).frame(width: 16)
+            Text(text).foregroundStyle(.secondary)
+            Spacer()
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 5)
     }
 }
 

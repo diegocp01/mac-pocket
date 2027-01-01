@@ -186,6 +186,11 @@ html.native-video #screen { visibility: hidden; }
 #app.nano #screen { border-radius: 0; }
 #app.nano #notch { display: none; }
 
+/* The Mac's own screen on an iPhone Duo: as big as fits below the status bar, with no margins or chin. */
+#app.duo:not(.nano):not(.remote) #lid { padding: var(--sat) var(--sar) 0 var(--sal); }
+#app.duo:not(.nano):not(.remote) #chin { display: none; }
+#app.duo:not(.nano):not(.remote) #screen { border-radius: 0; }
+
 /* Duo display: the notch lives in the black strip above the screen, like a MacBook bezel. */
 #bezel-notch {
   position: absolute;

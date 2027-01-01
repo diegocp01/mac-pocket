@@ -9,7 +9,7 @@ Built on top of <a href="https://github.com/Fume-Finance/duo-mac">Fume-Finance/d
 
 ## What's Customized in MacPocket
 
-- **Upper half — Edge-to-edge macOS desktop:** Adaptive virtual display (`CGVirtualDisplay`) sized to match the iPhone Duo's upper screen, running edge-to-edge with zero wasted bezel.
+- **Upper half — your Mac's screen as it is**, or an edge-to-edge macOS desktop: an optional adaptive virtual display (`CGVirtualDisplay`) sized to match the iPhone Duo's upper screen, running edge-to-edge with zero wasted bezel.
 - **Lower half — Space Black MacBook keyboard &amp; pure full-surface trackpad:** Space Black MacBook Pro finish with haptic feedback, mini trackpad below the keyboard, and instant switch to a clean, edge-to-edge Full Trackpad filling the entire bottom half (no cluttering side buttons).
 - **Floating Liquid Glass control:** Instant one-tap switching between **Keyboard** (`Keys`), **Full Trackpad** (`Pad`), **Microphone** (`Mic`), and **Settings** (`⚙︎`), with horizontal drag-to-snap and collapse-to-orb mode. Sits on the upper vertical screen in Keyboard mode (clear of keys) and glides down onto the bottom horizontal screen in Full Trackpad mode so your Mac desktop stays 100% unobstructed. Uses native SwiftUI Liquid Glass (`GlassEffectContainer` + `.glassEffect`) in the iOS 26/27 app and refractive optical Liquid Glass in the Home Screen web app.
 - **Automatic iPhone microphone forwarding &amp; visible recording indicator:** Virtual Core Audio loopback driver (`MacPocketMicrophone.driver`) activates your iPhone microphone only when a Mac app starts listening, displays a live crimson Liquid Glass **`Mac Mic Live`** indicator pill with real-time audio level bars, and automatically restores your Mac's previous microphone on disconnect or quit.
@@ -19,7 +19,7 @@ Built on top of <a href="https://github.com/Fume-Finance/duo-mac">Fume-Finance/d
 
 ## Original Duo Mac Overview &amp; Setup
 
-- **Mirrors and controls your actual Mac.** Your apps, files and windows, live. Not a copy, not a cloud computer. Every key, click and swipe goes straight to the Mac. The Mac even gets an extra display shaped exactly like the Duo's top half, so it fills the screen edge to edge.
+- **Mirrors and controls your actual Mac.** Your apps, files and windows, live. Not a copy, not a cloud computer. Every key, click and swipe goes straight to the Mac. The Mac's screen stays as it is; if you like, it can get an extra display shaped exactly like the Duo's top half, to fill the screen edge to edge.
 - **Feels like a MacBook.** A full keyboard with the function row and ⌘ shortcuts, labelled with your Mac's own layout, and a trackpad with click, right-click, scroll, drag, pinch and Mission Control. Key sounds and haptics included.
 - **Private, end to end.** Your iPhone reaches the Mac through your own [Tailscale](https://tailscale.com) network: WireGuard encryption plus a real HTTPS certificate. Nothing is ever on the public internet.
 - **Unlocked with a passkey.** Each iPhone is paired once and approved on the Mac with a matching code. After that it opens with your passkey.
@@ -97,6 +97,8 @@ The Mac can run Tailscale itself too: turn on **Built-in Tailscale** in Settings
 
 Duo Mac lives in the **menu bar**. Its panel shows the connected iPhone and the main switches; *Settings…* opens General, Add iPhone, Paired iPhones and Setup.
 
+**Check for Updates…** in that panel looks for pull requests merged into `main` on GitHub since the version you have. If there are any, it downloads and builds them (a minute or two, with the Command Line Tools), then quits and opens the new version; your permissions stay. If the build fails, the version you have keeps running. In Terminal, `"$HOME/Library/Application Support/MacPocket/MacPocket" --update` does the same, without restarting the app. The launcher, `MacPocket.app`, isn't updated this way: when `launcher/` changes, run `./build.sh --app`.
+
 **Trackpad** (the whole area below the keyboard works, not just the drawn pad):
 
 | Gesture | Does |
@@ -123,7 +125,9 @@ Duo Mac lives in the **menu bar**. Its panel shows the connected iPhone and the 
 
 **Settings** (⚙︎ key), in this order: layout (Laptop: keyboard and trackpad; Keyboard; Trackpad: just a big trackpad; Screen only, touched directly or as a trackpad), the screen/keyboard split (automatic, or set by hand), touching the screen, Space Black or Silver, the floating buttons; the Duo display (on or off), desktop size, top edge, quality (Fast / Balanced / Sharp); tracking and scroll speed, natural scrolling; the keyboard's top row; sound and haptics (one volume for all clicks); dictation and the shared clipboard (iPhone app); security; connection and stats; *Reset all settings*.
 
-**Duo display** (on by default): instead of squeezing your 16:10 screen into the phone's half, the Mac gets an extra display shaped exactly like it, and the Mac's own screen mirrors it. *Desktop size* picks how roomy it is: Larger text, Default or More space. It stays 10 minutes after the iPhone disconnects, so coming back is instant, and goes as soon as someone uses the Mac itself (or right away with the Duo display off, *End session*, or when you quit the app). It offers every shape your phone has asked for, so turning or folding the phone switches it in under half a second.
+**The Mac's screen** stays exactly as it is when you connect: same size, same windows, shown whole on the iPhone with black bars where the shapes differ. Pinch to zoom in.
+
+**Duo display** (off by default; Settings › Mac display): to fill the phone's half edge to edge instead, the Mac gets an extra display shaped exactly like it, and the Mac's own screen mirrors it. *Desktop size* picks how roomy it is: Larger text, Default or More space. It stays 10 minutes after the iPhone disconnects, so coming back is instant, and goes as soon as someone uses the Mac itself (or right away with the Duo display off, *End session*, or when you quit the app). It offers every shape your phone has asked for, so turning or folding the phone switches it in under half a second.
 
 **Fold to close** (iPhone Duo): folding the phone turns its screen into a closed MacBook lid, edge to edge, and hangs up, so the Mac stops sharing its screen and can sleep; unfolding picks up where you left off. To use Duo Mac folded, pick *Keep using it* under Settings › Display › *When folded*.
 
@@ -158,7 +162,7 @@ Duo Mac lives in the **menu bar**. Its panel shows the connected iPhone and the 
 | Laggy | Quality → *Fast*, or move closer to the router. Stats (frame rate, latency) can be shown in the settings. |
 | "That pairing code is out of date" | Someone made a new pairing code on the Mac: scan the new QR code. Paired iPhones aren't affected. |
 | Screen freezes / "Reconnecting…" | The phone notices a dead connection within ~6 s and reconnects by itself. Folding the phone shut hangs up on purpose; unfolding reconnects. |
-| The Mac's screen has black bars | That's the Duo display at work. It goes back to normal when you use the Mac (or 10 minutes after the iPhone disconnects); *End session* or turning the Duo display off does it right away. |
+| The Mac's own screen changed size or has black bars | That's the Duo display at work (off unless you turned it on). It goes back to normal when you use the Mac (or 10 minutes after the iPhone disconnects); *End session* or turning the Duo display off does it right away. |
 | Anything else | `~/Library/Logs/MacPocket/helper.log` (iPhone-side errors are recorded there too). |
 
 ## How it's built

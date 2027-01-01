@@ -2,6 +2,7 @@
 # Builds the MacPocket helper into build/ and (first time only) the launcher app.
 #   ./build.sh          build the helper
 #   ./build.sh --app    also rebuild /Applications/MacPocket.app (you'll need to re-allow permissions)
+#   ./build.sh --helper-only   never touch the app, even if it isn't where this looks (the menu's update)
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -91,7 +92,16 @@ if [ ! -d "$APP" ] && [ ! -w /Applications ]; then
   mkdir -p "$HOME/Applications"
 fi
 export MACPOCKET_APP="$APP"
-if [ ! -d "$APP" ] || [ "${1:-}" = "--app" ]; then
+if [ "${1:-}" != "--helper-only" ] && { [ ! -d "$APP" ] || [ "${1:-}" = "--app" ]; }; then
   ./tools/make-app.sh
+fi
+
+# The commit this is, for "Check for Updates…" (Updater.swift). Last, so an install that failed halfway still
+# counts as the old version. Without Git (a downloaded zip) there's nothing to go by: no file.
+rm -f build/version.txt
+if [ -e .git ] && git rev-parse HEAD > build/version.txt 2>/dev/null; then
+  cp build/version.txt "$INSTALL/version.txt"
+else
+  rm -f build/version.txt "$INSTALL/version.txt"
 fi
 echo "✓ Done. Open MacPocket from Applications (or Spotlight)."
