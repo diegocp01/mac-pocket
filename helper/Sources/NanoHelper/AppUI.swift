@@ -198,9 +198,13 @@ final class StatusItemController: NSObject {
         super.init()
         popover.behavior = .transient
         popover.animates = true
-        popover.contentViewController = NSHostingController(rootView: MenuPanelView(
+        let panel = NSHostingController(rootView: MenuPanelView(
             model: core.model, actions: StatusActions(core: core), open: open,
             close: { [weak self] in self?.popover.performClose(nil) }))
+        // Tells the popover the panel's real height. Without it, it's placed as if 320 pt tall, and the rest
+        // sticks out above the top of the screen.
+        panel.sizingOptions = [.preferredContentSize]
+        popover.contentViewController = panel
         item.button?.target = self
         item.button?.action = #selector(toggle)
         item.button?.addSubview(badge)
