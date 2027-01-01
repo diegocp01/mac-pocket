@@ -154,7 +154,7 @@ Duo Mac lives in the **menu bar**. Its panel shows the connected iPhone and the 
 | Problem | Fix |
 |---|---|
 | iPhone can't open the link | Is Tailscale connected on the iPhone (VPN icon), signed in to the same account as the Mac? Is Duo Mac running, with a QR code showing? |
-| The switch is on in System Settings but the guide still asks | macOS kept an entry for an older build. Select Duo Mac in that list, click –, then click *Open System Settings* in the guide again. |
+| The switch is on in System Settings but the guide still asks | That switch is for an older build of MacPocket. Click *Allow Again…* in MacPocket's menu or guide: it removes the old entry and macOS asks again. (By hand: select MacPocket in that list, click –, then click the button.) |
 | "Can't unlock here" / no passkey prompt | The passkey is tied to the Mac's address it was set up for. Use the PIN, or Unpair in the settings and pair again. |
 | "One more step on the Mac" / black screen | Screen Recording isn't on yet. After switching it on, Duo Mac must relaunch. |
 | Keyboard and trackpad do nothing | Accessibility isn't on yet. |

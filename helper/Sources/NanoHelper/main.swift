@@ -10,6 +10,7 @@ if CommandLine.arguments.contains("--selftest-auth") {
     exit(AuthSelfTest.run() ? 0 : 1)
 }
 
+if CommandLine.arguments.contains("--screen-allowed") { exit(CGPreflightScreenCaptureAccess() ? 0 : 1) } // StatusActions.allowScreenRecording
 if CommandLine.arguments.contains("--update") { Updater.runInTerminal() }
 _ = Updater.runningCommit // what this process is, before an update changes what's installed
 

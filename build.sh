@@ -94,6 +94,8 @@ fi
 export MACPOCKET_APP="$APP"
 if [ "${1:-}" != "--helper-only" ] && { [ ! -d "$APP" ] || [ "${1:-}" = "--app" ]; }; then
   ./tools/make-app.sh
+  # macOS's permissions are for the app as it was: their switches would still look on, and do nothing.
+  for service in ScreenCapture Accessibility; do tccutil reset "$service" com.macpocket.app >/dev/null 2>&1 || true; done
 fi
 
 # The commit this is, for "Check for Updates…" (Updater.swift). Last, so an install that failed halfway still

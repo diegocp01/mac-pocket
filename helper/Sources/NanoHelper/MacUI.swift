@@ -145,11 +145,11 @@ extension AppModel {
         guard setUpBefore else { return nil }
         if reachTrouble, let p = tailscaleProblem { return p }
         if !screenOK {
-            return MacProblem(text: "Screen Recording was switched off: turn on MacPocket in System Settings › Privacy & Security",
+            return MacProblem(text: "Your iPhone can't show this Mac's screen: macOS needs to allow MacPocket again, even if its Screen Recording switch looks on.",
                               fix: .screenRecording)
         }
         if !inputOK {
-            return MacProblem(text: "Keyboard and trackpad are off: turn on MacPocket in System Settings › Privacy & Security › Accessibility",
+            return MacProblem(text: "Keyboard and trackpad are off: macOS needs to allow MacPocket again, even if its Accessibility switch looks on.",
                               fix: .accessibility)
         }
         return nil
@@ -189,7 +189,7 @@ struct MacProblem: Equatable {
 
         var title: String {
             switch self {
-            case .screenRecording, .accessibility: "Open System Settings"
+            case .screenRecording, .accessibility: "Allow Again…"
             case .getTailscale: "Get Tailscale"
             case .openTailscale: "Open Tailscale"
             case .signIn: "Sign In…"
@@ -1053,9 +1053,9 @@ struct SetupGuideView: View {
             case .phoneTailscale:
                 primary("Get Tailscale for iPhone") { NSWorkspace.shared.open(URL(string: "https://apps.apple.com/app/tailscale/id1470499037")!) }
             case .screen:
-                primary("Open System Settings", actions.allowScreenRecording)
+                primary(model.setUpBefore ? "Allow Again…" : "Open System Settings", actions.allowScreenRecording)
                 Button("Relaunch", action: actions.relaunch).controlSize(.large)
-            case .accessibility: primary("Open System Settings", actions.allowAccessibility)
+            case .accessibility: primary(model.setUpBefore ? "Allow Again…" : "Open System Settings", actions.allowAccessibility)
             case .pair:
                 EmptyView()
             }

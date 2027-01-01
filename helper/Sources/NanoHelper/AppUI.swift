@@ -58,10 +58,48 @@ struct StatusActions {
     let core: NanoCore
 
     func allowScreenRecording() {
+        // It was allowed once and isn't now: see forgetOldPermission.
+        if core.model.setUpBefore, StatusActions.launcher != nil {
+            DispatchQueue.global(qos: .userInitiated).async {
+                // This process only learns of a new permission when it starts again: ask a fresh one, so
+                // that one just switched on isn't thrown away.
+                let allowed = StatusActions.runs(Bundle.main.executablePath ?? CommandLine.arguments[0], ["--screen-allowed"])
+                if !allowed { StatusActions.forgetOldPermission("ScreenCapture") }
+                DispatchQueue.main.async {
+                    if !allowed { UserDefaults.standard.set(true, forKey: StatusActions.askForScreenKey) }
+                    relaunch()
+                }
+            }
+            return
+        }
         // First call shows the system prompt and adds us to the list; afterwards it just returns false.
         if !CGRequestScreenCaptureAccess() {
             open("x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")
         }
+    }
+
+    private static var launcher: String? { ProcessInfo.processInfo.environment["NANO_LAUNCHER_APP"] }
+    /// Set before a relaunch that should bring up macOS's Screen Recording question (AppDelegate).
+    static let askForScreenKey = "askForScreenAtLaunch"
+
+    /// macOS allows one exact build of MacPocket.app. After the app is rebuilt its switch in System Settings
+    /// still looks on, but is for the old build, and switching it off and on doesn't help. Only called while the
+    /// permission isn't working: takes MacPocket's own entry out of the list, so macOS can ask for this build.
+    private static func forgetOldPermission(_ service: String) {
+        guard let id = launcher.flatMap({ Bundle(path: $0)?.bundleIdentifier }) else { return }
+        let ok = runs("/usr/bin/tccutil", ["reset", service, id])
+        Log.info("\(service) permission of an older build \(ok ? "removed: asking again" : "couldn't be removed")")
+    }
+
+    private static func runs(_ path: String, _ args: [String]) -> Bool {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: path)
+        p.arguments = args
+        p.standardOutput = FileHandle.nullDevice
+        p.standardError = FileHandle.nullDevice
+        do { try p.run() } catch { return false }
+        p.waitUntilExit()
+        return p.terminationStatus == 0
     }
 
     /// Adds the MacPocket Microphone (asks for an administrator password).
@@ -87,6 +125,9 @@ struct StatusActions {
     }
 
     func allowAccessibility() {
+        if core.model.setUpBefore, StatusActions.launcher != nil, !AXIsProcessTrusted() {
+            StatusActions.forgetOldPermission("Accessibility")
+        }
         let opts = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
         if !AXIsProcessTrustedWithOptions(opts) {
             open("x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
@@ -349,6 +390,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         core.model.setUpBefore = UserDefaults.standard.bool(forKey: "setupDoneOnce")
         statusItem = StatusItemController(core: core) { [weak self] section in
             if let section { self?.showSettings(section) } else { self?.showGuide() }
+        }
+        if UserDefaults.standard.bool(forKey: StatusActions.askForScreenKey) {
+            UserDefaults.standard.removeObject(forKey: StatusActions.askForScreenKey)
+            CGRequestScreenCaptureAccess()
         }
         let actions = StatusActions(core: core)
         core.updater.onChange = { [core] in core.model.update = $0 }
