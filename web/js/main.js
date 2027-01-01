@@ -827,6 +827,7 @@ function layout() {
   const statsW = settings.stats ? 150 : 0;
   toolsEl.classList.toggle('col', screenOnly && rowW + statsW + 12 > innerWidth - (book?.end || 0));
   app.classList.toggle('nano', settings.macDisplay === 'nano');
+  app.classList.toggle('duo', !!settings.seenDuo);
   app.classList.toggle('show-notch', !!settings.notch);
   app.classList.toggle('haptics', !!settings.haptics);
   app.classList.toggle('tall-top', tallTop);

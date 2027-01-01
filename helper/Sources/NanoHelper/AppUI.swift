@@ -50,6 +50,7 @@ final class AppModel: ObservableObject {
     @Published var setUpBefore = false
     /// `tailscaleProblem` has lasted a while (AppDelegate): one failed check isn't worth a warning.
     @Published var reachTrouble = false
+    @Published var update = Updater.State.idle
 }
 
 /// Things the window's buttons do.
@@ -57,10 +58,48 @@ struct StatusActions {
     let core: NanoCore
 
     func allowScreenRecording() {
+        // It was allowed once and isn't now: see forgetOldPermission.
+        if core.model.setUpBefore, StatusActions.launcher != nil {
+            DispatchQueue.global(qos: .userInitiated).async {
+                // This process only learns of a new permission when it starts again: ask a fresh one, so
+                // that one just switched on isn't thrown away.
+                let allowed = StatusActions.runs(Bundle.main.executablePath ?? CommandLine.arguments[0], ["--screen-allowed"])
+                if !allowed { StatusActions.forgetOldPermission("ScreenCapture") }
+                DispatchQueue.main.async {
+                    if !allowed { UserDefaults.standard.set(true, forKey: StatusActions.askForScreenKey) }
+                    relaunch()
+                }
+            }
+            return
+        }
         // First call shows the system prompt and adds us to the list; afterwards it just returns false.
         if !CGRequestScreenCaptureAccess() {
             open("x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")
         }
+    }
+
+    private static var launcher: String? { ProcessInfo.processInfo.environment["NANO_LAUNCHER_APP"] }
+    /// Set before a relaunch that should bring up macOS's Screen Recording question (AppDelegate).
+    static let askForScreenKey = "askForScreenAtLaunch"
+
+    /// macOS allows one exact build of MacPocket.app. After the app is rebuilt its switch in System Settings
+    /// still looks on, but is for the old build, and switching it off and on doesn't help. Only called while the
+    /// permission isn't working: takes MacPocket's own entry out of the list, so macOS can ask for this build.
+    private static func forgetOldPermission(_ service: String) {
+        guard let id = launcher.flatMap({ Bundle(path: $0)?.bundleIdentifier }) else { return }
+        let ok = runs("/usr/bin/tccutil", ["reset", service, id])
+        Log.info("\(service) permission of an older build \(ok ? "removed: asking again" : "couldn't be removed")")
+    }
+
+    private static func runs(_ path: String, _ args: [String]) -> Bool {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: path)
+        p.arguments = args
+        p.standardOutput = FileHandle.nullDevice
+        p.standardError = FileHandle.nullDevice
+        do { try p.run() } catch { return false }
+        p.waitUntilExit()
+        return p.terminationStatus == 0
     }
 
     /// Adds the MacPocket Microphone (asks for an administrator password).
@@ -86,6 +125,9 @@ struct StatusActions {
     }
 
     func allowAccessibility() {
+        if core.model.setUpBefore, StatusActions.launcher != nil, !AXIsProcessTrusted() {
+            StatusActions.forgetOldPermission("Accessibility")
+        }
         let opts = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
         if !AXIsProcessTrustedWithOptions(opts) {
             open("x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
@@ -99,7 +141,9 @@ struct StatusActions {
             // Our launcher app owns the permissions; reopen it after we've quit.
             let p = Process()
             p.executableURL = URL(fileURLWithPath: "/bin/sh")
-            p.arguments = ["-c", "sleep 1; /usr/bin/open \"$0\"", launcher]
+            // It goes once we have; opened while it's still there, it would only come to the front.
+            p.arguments = ["-c", "i=0; while kill -0 \"$1\" 2>/dev/null && [ $i -lt 75 ]; do sleep 0.2; i=$((i+1)); done; /usr/bin/open \"$0\"",
+                           launcher, "\(getppid())"]
             try? p.run()
         } else if let exe = Bundle.main.executableURL {
             let p = Process()
@@ -108,6 +152,20 @@ struct StatusActions {
             try? p.run()
         }
         exit(0)
+    }
+
+    func checkForUpdates() { core.updater.run() }
+    func openUpdateLog() { NSWorkspace.shared.open(Updater.logFile) }
+
+    /// The installed version is a commit GitHub doesn't have: replacing it could lose someone's own changes.
+    func confirmReplacingLocalBuild() -> Bool {
+        let a = NSAlert()
+        a.messageText = "Replace this version with the one on GitHub?"
+        a.informativeText = "This MacPocket was built from changes that aren't on GitHub, so it can't tell which is newer. Your project folder isn't touched."
+        a.addButton(withTitle: "Install from GitHub")
+        a.addButton(withTitle: "Cancel")
+        NSApp.activate()
+        return a.runModal() == .alertFirstButtonReturn
     }
 
     func copyLink() {
@@ -181,9 +239,13 @@ final class StatusItemController: NSObject {
         super.init()
         popover.behavior = .transient
         popover.animates = true
-        popover.contentViewController = NSHostingController(rootView: MenuPanelView(
+        let panel = NSHostingController(rootView: MenuPanelView(
             model: core.model, actions: StatusActions(core: core), open: open,
             close: { [weak self] in self?.popover.performClose(nil) }))
+        // Tells the popover the panel's real height. Without it, it's placed as if 320 pt tall, and the rest
+        // sticks out above the top of the screen.
+        panel.sizingOptions = [.preferredContentSize]
+        popover.contentViewController = panel
         item.button?.target = self
         item.button?.action = #selector(toggle)
         item.button?.addSubview(badge)
@@ -329,6 +391,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItem = StatusItemController(core: core) { [weak self] section in
             if let section { self?.showSettings(section) } else { self?.showGuide() }
         }
+        if UserDefaults.standard.bool(forKey: StatusActions.askForScreenKey) {
+            UserDefaults.standard.removeObject(forKey: StatusActions.askForScreenKey)
+            CGRequestScreenCaptureAccess()
+        }
+        let actions = StatusActions(core: core)
+        core.updater.onChange = { [core] in core.model.update = $0 }
+        core.updater.confirmReplace = { actions.confirmReplacingLocalBuild() }
+        core.updater.restart = { actions.relaunch() }
         core.onPairingRequest = { [weak self] in self?.showApproval() }
         watchers = [
             core.model.$pairing.map { $0 == nil }.removeDuplicates().receive(on: RunLoop.main)
@@ -561,6 +631,12 @@ enum UISnapshot {
             core.model.fps = 58
             core.model.kbps = 640
             core.model.stayReachable = true
+        }
+        switch env["NANO_SNAPSHOT_UPDATE"] {
+        case "working": core.model.update = .working("Building the update… (a minute or two)")
+        case "latest": core.model.update = .upToDate
+        case "failed": core.model.update = .failed("The update couldn't be built, so this version stays. Details are in the update log.")
+        default: break
         }
         // A Mac set up before, with one thing failing now (the status line): port, tailscale, screen or input.
         if let p = env["NANO_SNAPSHOT_PROBLEM"] {

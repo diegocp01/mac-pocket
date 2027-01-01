@@ -520,9 +520,9 @@ export class Sheet {
   ${L === 'remote' ? `<div class="group"><h3>Mac display</h3><div class="box">
     <div class="item"><span class="l">Shown on the TV<small>To put the Mac on the TV: on the Mac, Control Centre › Screen Mirroring › pick the TV. Choose “Mirror Built-in Display” or “Use As Separate Display”; the pointer reaches every screen.</small></span></div>
   </div></div>` : `<div class="group"><h3>Mac display</h3><div class="box">
-    ${cards('macDisplay', 'Duo display', [['nano', 'On', fillArt], ['mirror', 'Off', mirrorArt]],
+    ${cards('macDisplay', 'Duo display', [['mirror', 'Off', mirrorArt], ['nano', 'On', fillArt]],
       nano ? 'The Mac gets a display shaped exactly like this screen, and its own screen shows the same (with black bars). Windows may move when it switches on or off.'
-        : 'The Mac’s own screen as it is, with black bars around it.')}
+        : 'The Mac’s own screen, left exactly as it is, with black bars around it here. Pinch to zoom in.')}
     ${nano ? cards('nanoSize', 'Desktop size', [['large', 'Larger text', sizeArt(4.2)], ['default', 'Default', sizeArt(3)], ['more', 'More space', sizeArt(2.1)]]
       .map(([v, t, a]) => [v, i.nanoSizes?.[v] ? `${t}<small class="res">${i.nanoSizes[v][0]} × ${i.nanoSizes[v][1]}</small>` : t, a])) : ''}
     ${nano && document.getElementById('app')?.classList.contains('tall-top')

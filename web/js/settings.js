@@ -25,7 +25,7 @@ export const DEFAULTS = {
   topEdge: 'full',      // iPhone Duo: clear (screen starts below the status bar) | full (runs under it)
   chime: true,
   layout: 'laptop',     // laptop | keyboard (no trackpad: the screen is one) | trackpad | screen
-  macDisplay: 'nano',   // nano: a Mac display shaped like this screen (fills it) | mirror: the Mac's own screen
+  macDisplay: 'mirror', // mirror: the Mac's own screen, left as it is | nano: a Mac display shaped like this screen (fills it)
   nanoSize: 'default',  // large (bigger text) | default | more (more space)
   hintSeen: false,
   mic: false,           // stream this iPhone's microphone to the Mac (the Duo Mac Microphone)
@@ -41,7 +41,7 @@ export const DEFAULTS = {
   pocketDock: true,     // MacPocket floating Liquid Glass control bar (Keyboard, Trackpad, Mic, Settings)
   dockAlign: 'right',   // left | center | right along the fold seam
   dockCollapsed: false, // compact orb when minimized
-  defaultsRev: 9,       // bumped when a default changes for everyone (see upgrade)
+  defaultsRev: 10,      // bumped when a default changes for everyone (see upgrade)
 };
 
 /** Settings saved before defaults changed take the new defaults for those keys. */
@@ -68,6 +68,8 @@ export function upgrade(v) {
   }
   // rev 9: Trackpad layout is a clean edge-to-edge trackpad with no side shortcut buttons by default
   if (!(v.defaultsRev >= 9)) delete v.padButtons;
+  // rev 10: connecting leaves the Mac's screen as it is; the Duo display only when turned on
+  if (!(v.defaultsRev >= 10)) delete v.macDisplay;
   v.defaultsRev = DEFAULTS.defaultsRev;
   return v;
 }

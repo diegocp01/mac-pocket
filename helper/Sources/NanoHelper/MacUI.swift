@@ -145,11 +145,11 @@ extension AppModel {
         guard setUpBefore else { return nil }
         if reachTrouble, let p = tailscaleProblem { return p }
         if !screenOK {
-            return MacProblem(text: "Screen Recording was switched off: turn on MacPocket in System Settings › Privacy & Security",
+            return MacProblem(text: "Your iPhone can't show this Mac's screen: macOS needs to allow MacPocket again, even if its Screen Recording switch looks on.",
                               fix: .screenRecording)
         }
         if !inputOK {
-            return MacProblem(text: "Keyboard and trackpad are off: turn on MacPocket in System Settings › Privacy & Security › Accessibility",
+            return MacProblem(text: "Keyboard and trackpad are off: macOS needs to allow MacPocket again, even if its Accessibility switch looks on.",
                               fix: .accessibility)
         }
         return nil
@@ -189,7 +189,7 @@ struct MacProblem: Equatable {
 
         var title: String {
             switch self {
-            case .screenRecording, .accessibility: "Open System Settings"
+            case .screenRecording, .accessibility: "Allow Again…"
             case .getTailscale: "Get Tailscale"
             case .openTailscale: "Open Tailscale"
             case .signIn: "Sign In…"
@@ -324,6 +324,7 @@ struct MenuPanelView: View {
             VStack(spacing: 2) {
                 MenuRow(title: "Add iPhone…", symbol: "plus") { close(); open(.addPhone) }
                 MenuRow(title: "Settings…", symbol: "gearshape") { close(); open(.general) }
+                UpdateRow(state: model.update, actions: actions)
                 MenuRow(title: "Quit MacPocket", symbol: "power") { NSApp.terminate(nil) }
             }
         }
@@ -386,6 +387,47 @@ struct MenuPanelView: View {
                 .toggleStyle(.switch)
                 .controlSize(.small)
         }
+    }
+}
+
+/// "Check for Updates…", and how it's going.
+struct UpdateRow: View {
+    let state: Updater.State
+    let actions: StatusActions
+
+    var body: some View {
+        switch state {
+        case .idle:
+            MenuRow(title: "Check for Updates…", symbol: "arrow.down.circle", action: actions.checkForUpdates)
+        case .checking:
+            busy("Checking for updates…")
+        case .working(let what):
+            busy(what)
+        case .upToDate:
+            MenuRow(title: "MacPocket is up to date", symbol: "checkmark.circle", action: actions.checkForUpdates)
+        case .failed(let why):
+            MenuRow(title: "Check for Updates Again…", symbol: "arrow.clockwise", action: actions.checkForUpdates)
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(why).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                if FileManager.default.fileExists(atPath: Updater.logFile.path) {
+                    Button("Log", action: actions.openUpdateLog).controlSize(.small)
+                }
+            }
+            .padding(.leading, 32)
+            .padding(.trailing, 8)
+            .padding(.bottom, 4)
+        }
+    }
+
+    private func busy(_ text: String) -> some View {
+        HStack(spacing: 8) {
+            ProgressView().controlSize(.small).frame(width: 16)
+            Text(text).foregroundStyle(.secondary)
+            Spacer()
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 5)
     }
 }
 
@@ -1011,9 +1053,9 @@ struct SetupGuideView: View {
             case .phoneTailscale:
                 primary("Get Tailscale for iPhone") { NSWorkspace.shared.open(URL(string: "https://apps.apple.com/app/tailscale/id1470499037")!) }
             case .screen:
-                primary("Open System Settings", actions.allowScreenRecording)
+                primary(model.setUpBefore ? "Allow Again…" : "Open System Settings", actions.allowScreenRecording)
                 Button("Relaunch", action: actions.relaunch).controlSize(.large)
-            case .accessibility: primary("Open System Settings", actions.allowAccessibility)
+            case .accessibility: primary(model.setUpBefore ? "Allow Again…" : "Open System Settings", actions.allowAccessibility)
             case .pair:
                 EmptyView()
             }
