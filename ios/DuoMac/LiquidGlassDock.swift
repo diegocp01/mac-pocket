@@ -10,6 +10,8 @@ final class PocketOverlayModel: ObservableObject {
     }
 
     @Published var visible = false
+    /// The keyboard's top row has the controls: no floating bar.
+    @Published var inKeys = false
     @Published var layout = "laptop"
     @Published var micEnabled = false
     @Published var micLive = false
@@ -40,6 +42,7 @@ final class PocketOverlayModel: ObservableObject {
 
     func apply(_ m: [String: Any]) {
         let prevVisible = visible
+        let prevInKeys = inKeys
         let prevLayout = layout
         let prevLid = lidY
         let prevScreenOnly = screenOnly
@@ -47,6 +50,7 @@ final class PocketOverlayModel: ObservableObject {
         let prevTop = topInset
 
         visible = m["visible"] as? Bool ?? visible
+        inKeys = m["inKeys"] as? Bool ?? inKeys
         if let l = m["layout"] as? String { layout = l }
         micEnabled = m["micEnabled"] as? Bool ?? micEnabled
         micLive = m["micLive"] as? Bool ?? micLive
@@ -59,7 +63,7 @@ final class PocketOverlayModel: ObservableObject {
         shy = m["shy"] as? Bool ?? shy
         if let top = m["topInset"] as? NSNumber { topInset = CGFloat(top.doubleValue) }
 
-        if prevVisible != visible || prevLayout != layout || abs(prevLid - lidY) > 0.5 || prevScreenOnly != screenOnly
+        if prevVisible != visible || prevInKeys != inKeys || prevLayout != layout || abs(prevLid - lidY) > 0.5 || prevScreenOnly != screenOnly
             || prevMicLive != (micLive || micStarting) || abs(prevTop - topInset) > 0.5 {
             onLayoutChange?()
         }
@@ -241,9 +245,10 @@ final class PocketGlassOverlayView: UIView {
         let apply = {
             // Dragged by a finger, the dock follows it; let go, it settles clear of the fold.
             dockView.frame = self.dragOffsetX == 0 ? self.clear(dockFrame) : dockFrame
-            dockView.alpha = self.model.visible ? (self.model.shy ? 0.22 : 1.0) : 0
-            dockView.isHidden = !self.model.visible
-            dockView.isUserInteractionEnabled = self.model.visible && !self.model.shy
+            let showDock = self.model.visible && !self.model.inKeys
+            dockView.alpha = showDock ? (self.model.shy ? 0.22 : 1.0) : 0
+            dockView.isHidden = !showDock
+            dockView.isUserInteractionEnabled = showDock && !self.model.shy
 
             let showMic = self.model.visible && (self.model.micLive || self.model.micStarting)
             micView.frame = self.clear(micFrame)

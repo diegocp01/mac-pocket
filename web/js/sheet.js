@@ -1,4 +1,4 @@
-// "System Settings" for the Duo: opened with the gear key (top right of the keyboard, where Touch ID would be).
+// "System Settings" for the Duo: opened with Settings in the keyboard's top row.
 import { settings, setSetting } from './settings.js';
 import { native } from './native.js';
 import { ICONS } from './appkeys.js';
@@ -18,7 +18,14 @@ const CLICK_ICON = I24('<rect x="3" y="7" width="18" height="11" rx="2"/><path d
 const HAPTIC_ICON = I24('<rect x="8" y="3" width="8" height="18" rx="2"/><path d="M4 9v6M20 9v6"/>');
 const CLIP_ICON = I24('<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9.5 4V3h5v1M9 10h6M9 14h4"/>');
 
-/** The keyboard's top row: the Mac app's keys (icons), or F1–F12. */
+/** The keyboard's top row: MacPocket's controls, the Mac app's keys (icons), or F1–F12. */
+function controlsArt() {
+  const wide = [0, 1, 2].map((i) => `<rect x="${14.5 + i * 17.2}" y="13" width="15.6" height="14" rx="2.2" class="win"/>`).join('');
+  const marks = ['M19 17h6.6v6h-6.6zM20.5 21.3h3.6', 'M36 17h7v6h-7z', 'M55.5 16.5v4M53.3 19.5a2.2 2.2 0 0 0 4.4 0M55.5 21.8v1.7'];
+  const below = [...Array(5)].map((_, i) => `<rect x="${4.5 + i * 14}" y="30" width="12.4" height="12" rx="2.2" class="dk"/>`).join('');
+  return `<svg viewBox="0 0 80 50"><rect x="4.5" y="13" width="8.4" height="14" rx="2.2" class="win"/>${wide}<rect x="66.1" y="13" width="8.4" height="14" rx="2.2" class="win"/>
+    ${marks.map((d) => `<path d="${d}" class="km"/>`).join('')}<path d="M68.5 19.8h3.6v3h-3.6zM69.2 19.8v-1a1.1 1.1 0 0 1 2.2 0v1" class="km"/>${below}</svg>`;
+}
 function topRowArt(fkeys) {
   const n = 5, kw = 12.4, gap = 1.6, x0 = 4.5;
   const keys = [...Array(n)].map((_, i) => `<rect x="${x0 + i * (kw + gap)}" y="13" width="${kw}" height="14" rx="2.2" class="win"/>`).join('');
@@ -326,8 +333,7 @@ const GESTURES = {
     ['…or one at a time', 'Tap ⌘, then C', `<svg viewBox="0 0 80 50">${keycap(12, '⌘', 'k-sticky')}${keycap(44, 'C', 'k-tap3')}</svg>`],
     ['Lock a modifier', 'Double-tap it', `<svg viewBox="0 0 80 50">${keycap(26, '⇧', 'k-lock', 28)}</svg>`],
     ['F-keys, Home, End', 'Hold fn', `<svg viewBox="0 0 80 50">${keycap(8, 'fn', 'k-hold')}<g class="kc fkey"><rect x="40" y="13" width="30" height="22" rx="4"/><text x="55" y="28.5" class="f-a">☀︎</text><text x="55" y="28.5" class="f-b">F1</text></g></svg>`],
-    ['Dictation, emoji', 'The 🎙 key, top row', `<svg viewBox="0 0 80 50">${keycap(10, '🎙', 'k-tap1', 26)}<g class="g-ios"><rect x="44" y="12" width="28" height="24" rx="4"/><text x="58" y="29">😀</text></g></svg>`],
-    ['These settings', 'The ⚙︎ key', `<svg viewBox="0 0 80 50">${keycap(29, '⚙︎', 'k-tap1')}</svg>`],
+    ['These settings', 'Settings, top row', `<svg viewBox="0 0 80 50">${keycap(29, '⚙︎', 'k-tap1')}</svg>`],
   ],
 };
 
@@ -513,7 +519,7 @@ export class Sheet {
     ${L === 'laptop' ? cards('theme', 'Finish', [['spaceblack', 'Space Black', keyboardArt(false)], ['silver', 'Silver', keyboardArt(true)]]) : ''}
     ${settings.seenDuo ? cards('foldCloses', 'When folded', [['true', 'Closed lid', foldArt(true)], ['false', 'Keep using it', foldArt(false)]],
       settings.foldCloses ? 'Shows a closed MacBook and lets the Mac sleep.' : 'Screen only, and the whole screen is a trackpad.') : ''}
-    ${L === 'remote' ? '' : toggle('pocketDock', 'Floating Liquid Glass control', 'Quickly switch between Keyboard, Full Trackpad, Microphone, and Settings. Drag sideways to reposition.')}
+    ${L === 'remote' ? '' : toggle('pocketDock', 'Floating Liquid Glass control', 'Keys, Pad, Mic and Settings over the trackpad or the screen. With the keyboard, they’re in its top row. Drag sideways to reposition.')}
     ${L === 'remote' ? '' : toolButtonsRow()}
   </div></div>
 
@@ -540,7 +546,7 @@ export class Sheet {
   </div></div>
 
   ${keys ? `<div class="group"><h3>Keyboard</h3><div class="box">
-    ${cards('fnStandard', 'Top row', [['false', 'Mac app keys', topRowArt(false)], ['true', 'F1–F12', topRowArt(true)]], 'fn switches to the other one')}
+    ${cards('fnStandard', 'Top row', [L === 'remote' ? ['false', 'Mac app keys', topRowArt(false)] : ['false', 'Controls', controlsArt()], ['true', 'F1–F12', topRowArt(true)]], 'fn switches to the other one')}
   </div></div>` : ''}
 
   <div class="group"><h3>Sound and haptics</h3><div class="box">

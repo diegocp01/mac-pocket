@@ -758,13 +758,22 @@ html.native-video #screen { visibility: hidden; }
 .key.fn:not(.flabel) .fl { display: none; }
 .key.esc { font-size: max(6px, calc(var(--u) * .2)); }
 /* The app in front's keys (appkeys.js), in the top row instead of F1–F12 (fn brings those back). */
-.fnrow.apps .key.fn, .fnrow:not(.apps) .key.appk, .key.appk.off { display: none; }
+.fnrow:is(.apps, .controls) .key.fn, .fnrow:not(.apps) .key.appk, .key.appk.off { display: none; }
+/* …or MacPocket's controls, with a lock in the corner where the settings key was. */
+.fnrow:not(.controls) .key.control, .fnrow.locks .key.power, .fnrow:not(.locks) .key.lock { display: none; }
+.key.control { gap: calc(var(--u) * .14); font-size: max(8px, calc(var(--u) * .27)); font-weight: 500; color: var(--key-sub); }
+.key.control svg { width: calc(var(--u) * .44); height: calc(var(--u) * .44); flex: none; }
+.key.control.active { color: var(--key-label); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .5), 0 1px 1.5px rgba(0, 0, 0, .55); }
+.key.control.armed { color: #30d158; }
+.key.control.live { background: linear-gradient(180deg, #ff453a, #d2221a); color: #fff; }
+.key.control.missing { opacity: .6; }
+.key.lock svg { width: calc(var(--u) * .38); height: calc(var(--u) * .38); color: var(--key-sub); }
 .key.appk { font-size: max(7px, calc(var(--u) * .22)); letter-spacing: .01em; }
 .key.appk .al { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 4%; display: grid; place-items: center; }
 .key.appk svg { width: calc(var(--u) * .34); height: calc(var(--u) * .34); }
 .key.appk.on { background: rgba(220, 50, 50, .85); color: #fff; }
 .key.power svg { width: calc(var(--u) * .34); height: calc(var(--u) * .34); color: var(--key-sub); }
-.key.power.attn svg { color: #fff; animation: pulse 1.6s ease-in-out infinite; }
+.key:is(.power, .control).attn svg { color: #fff; animation: pulse 1.6s ease-in-out infinite; }
 
 .key.caps .led {
   position: absolute;
@@ -1159,8 +1168,8 @@ html.native-video #screen { visibility: hidden; }
 @keyframes k-tap1 { 0%, 40% { fill: #161618; } 45%, 55% { fill: #0a84ff; } 60%, 100% { fill: #161618; } }
 
 /* "Settings are here": a reminder on the ⚙︎ key shortly after the app opens */
-.key.power.spot { animation: spot 1.1s ease-in-out 2; box-shadow: 0 0 0 2px #0a84ff, 0 0 18px rgba(10, 132, 255, .7); }
-.key.power.spot svg { color: #fff; }
+.key:is(.power, .control).spot { animation: spot 1.1s ease-in-out 2; box-shadow: 0 0 0 2px #0a84ff, 0 0 18px rgba(10, 132, 255, .7); }
+.key:is(.power, .control).spot svg { color: #fff; }
 @keyframes spot { 0%, 100% { box-shadow: 0 0 0 2px #0a84ff, 0 0 18px rgba(10, 132, 255, .7); } 50% { box-shadow: 0 0 0 3px #0a84ff, 0 0 28px rgba(10, 132, 255, .9); } }
 #settings-tip {
   position: absolute;

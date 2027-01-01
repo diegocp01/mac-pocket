@@ -11,7 +11,7 @@ Built on top of <a href="https://github.com/Fume-Finance/duo-mac">Fume-Finance/d
 
 - **Upper half — your Mac's screen as it is**, or an edge-to-edge macOS desktop: an optional adaptive virtual display (`CGVirtualDisplay`) sized to match the iPhone Duo's upper screen, running edge-to-edge with zero wasted bezel.
 - **Lower half — Space Black MacBook keyboard &amp; pure full-surface trackpad:** Space Black MacBook Pro finish with haptic feedback, mini trackpad below the keyboard, and instant switch to a clean, edge-to-edge Full Trackpad filling the entire bottom half (no cluttering side buttons).
-- **Floating Liquid Glass control:** Instant one-tap switching between **Keyboard** (`Keys`), **Full Trackpad** (`Pad`), **Microphone** (`Mic`), and **Settings** (`⚙︎`), with horizontal drag-to-snap and collapse-to-orb mode. Sits on the upper vertical screen in Keyboard mode (clear of keys) and glides down onto the bottom horizontal screen in Full Trackpad mode so your Mac desktop stays 100% unobstructed. Uses native SwiftUI Liquid Glass (`GlassEffectContainer` + `.glassEffect`) in the iOS 26/27 app and refractive optical Liquid Glass in the Home Screen web app.
+- **Floating Liquid Glass control:** Instant one-tap switching between **Keyboard** (`Keys`), **Full Trackpad** (`Pad`), **Microphone** (`Mic`), and **Settings** (`⚙︎`), with horizontal drag-to-snap and collapse-to-orb mode. In Keyboard mode the same controls are keys in the keyboard's top row; in Full Trackpad mode the control floats on the trackpad. Either way it's on the bottom screen, so your Mac desktop stays unobstructed. Uses native SwiftUI Liquid Glass (`GlassEffectContainer` + `.glassEffect`) in the iOS 26/27 app and refractive optical Liquid Glass in the Home Screen web app.
 - **Automatic iPhone microphone forwarding &amp; visible recording indicator:** Virtual Core Audio loopback driver (`MacPocketMicrophone.driver`) activates your iPhone microphone only when a Mac app starts listening, displays a live crimson Liquid Glass **`Mac Mic Live`** indicator pill with real-time audio level bars, and automatically restores your Mac's previous microphone on disconnect or quit.
 - **Connectivity:** Direct local TLS over same Wi-Fi/hotspot and private end-to-end encrypted Tailscale over cellular/5G.
 
@@ -118,12 +118,10 @@ Duo Mac lives in the **menu bar**. Its panel shows the connected iPhone and the 
 **Keyboard**: labelled with your Mac's actual layout (ANSI or ISO).
 
 - Hold ⌘ and tap C, or tap ⌘ then C (one-shot). Double-tap a modifier to lock it.
-- The top row works like a MacBook's: brightness, Mission Control, Spotlight, media, volume. Hold **fn/🌐** for F1–F12, Home/End/Page Up/Page Down and forward delete.
-- The 🎤 key in the top row types with the iPhone's own keyboard (dictation, emoji, accents).
-- The **⚙︎ key** (top right, where Touch ID sits on a MacBook) opens the settings.
+- The top row has **esc**, then **Keys**, **Pad**, **Mic** and **Settings**, then a **lock** (top right, where a MacBook's is) that locks MacPocket: opening it again takes your passkey or PIN. Hold **fn/🌐** for F1–F12, Home/End/Page Up/Page Down and forward delete.
 - A Bluetooth keyboard paired with the iPhone types on the Mac too.
 
-**Settings** (⚙︎ key), in this order: layout (Laptop: keyboard and trackpad; Keyboard; Trackpad: just a big trackpad; Screen only, touched directly or as a trackpad), the screen/keyboard split (automatic, or set by hand), touching the screen, Space Black or Silver, the floating buttons; the Duo display (on or off), desktop size, top edge, quality (Fast / Balanced / Sharp); tracking and scroll speed, natural scrolling; the keyboard's top row; sound and haptics (one volume for all clicks); dictation and the shared clipboard (iPhone app); security; connection and stats; *Reset all settings*.
+**Settings** (top row), in this order: layout (Laptop: keyboard and trackpad; Keyboard; Trackpad: just a big trackpad; Screen only, touched directly or as a trackpad), the screen/keyboard split (automatic, or set by hand), touching the screen, Space Black or Silver, the floating buttons; the Duo display (on or off), desktop size, top edge, quality (Fast / Balanced / Sharp); tracking and scroll speed, natural scrolling; the keyboard's top row; sound and haptics (one volume for all clicks); dictation and the shared clipboard (iPhone app); security; connection and stats; *Reset all settings*.
 
 **The Mac's screen** stays exactly as it is when you connect: same size, same windows, shown whole on the iPhone with black bars where the shapes differ. Pinch to zoom in.
 
